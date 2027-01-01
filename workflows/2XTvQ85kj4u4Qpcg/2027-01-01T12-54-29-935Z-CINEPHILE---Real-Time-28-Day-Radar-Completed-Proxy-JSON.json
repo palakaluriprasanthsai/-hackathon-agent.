@@ -1,0 +1,470 @@
+{
+  "id": "2XTvQ85kj4u4Qpcg",
+  "name": "CINEPHILE - Real-Time 28-Day Radar (Completed Proxy JSON)",
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2027-01-01T07:49:57.924Z",
+  "updatedAt": "2027-01-01T07:53:47.016Z",
+  "isArchived": false,
+  "versionId": "f4bfaac7-3bce-4549-a63a-8b73ea854462",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      },
+      "id": "9a0f530c-1bfb-4c1b-9fc3-6acaafc973e0",
+      "name": "Schedule Every 3 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cinephile-radar",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "37df79c4-d681-46fe-8c51-753d954da19f",
+      "name": "Dynamic Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        336
+      ],
+      "webhookId": "0a316866-ab64-4376-8594-46387c5d84cc"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json?.body || $input.first()?.json || {};\n\nconst pincode = String(input.pincode || '523001').trim();\nconst daysBack = Number(input.days_back || 14);\nconst daysAhead = Number(input.days_ahead || 14);\nconst region = String(input.region || 'IN').toUpperCase();\n\nconst now = new Date();\nconst fmt = (d) => d.toISOString().split('T')[0];\n\nconst fromDate = new Date(now);\nfromDate.setDate(now.getDate() - daysBack);\n\nconst toDate = new Date(now);\ntoDate.setDate(now.getDate() + daysAhead);\n\nreturn [{\n  json: {\n    pincode,\n    region,\n    date_from: fmt(fromDate),\n    date_to: fmt(toDate),\n    today: fmt(now),\n    is_valid_pin: /^[1-9][0-9]{5}$/.test(pincode),\n    tmdb_proxy_base: String(input.tmdb_proxy_base || 'https://tmdb-proxy.palakaluriprasanthsai.workers.dev').replace(/\\/+$/, ''),\n    tmdb_api_key: String(input.tmdb_api_key || 'YOUR_TMDB_V3_API_KEY'),\n    supabase_url: String(input.supabase_url || 'https://YOUR_SUPABASE_PROJECT_REF.supabase.co').replace(/\\/+$/, ''),\n    supabase_service_key: String(input.supabase_service_key || 'YOUR_SUPABASE_SERVICE_ROLE_KEY'),\n    telegram_chat_id: String(input.telegram_chat_id || 'YOUR_TELEGRAM_CHAT_ID')\n  }\n}];"
+      },
+      "id": "e61bd39a-90aa-4d74-9b7c-4706d5315c0a",
+      "name": "Build 28-Day Window & Params",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.postalpincode.in/pincode/{{ $json.pincode }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "431dc058-834b-418a-b4ef-a71bf947db3f",
+      "name": "Resolve Real Indian PIN Code",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/discover/movie",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "=e4000632cf0c3ddea7658d6bd4e82853"
+            },
+            {
+              "name": "region",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.region }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "primary_release_date.desc"
+            },
+            {
+              "name": "primary_release_date.gte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_from }}"
+            },
+            {
+              "name": "primary_release_date.lte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_to }}"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "fdb3eea4-893f-4050-982d-9d9a1c726586",
+      "name": "TMDB Discover Movies (28d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        224
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "eKaJE8WoFOlMLGef",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/discover/tv",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "=e4000632cf0c3ddea7658d6bd4e82853"
+            },
+            {
+              "name": "sort_by",
+              "value": "first_air_date.desc"
+            },
+            {
+              "name": "first_air_date.gte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_from }}"
+            },
+            {
+              "name": "first_air_date.lte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_to }}"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "6e0ac6a4-1b35-4228-be35-a139cbde2ed7",
+      "name": "TMDB Discover Web Series (28d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        448
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "eKaJE8WoFOlMLGef",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "```javascript\nconst items = [];\n\n// Get movie results\nconst movieRes = $('TMDB Discover Movies (28d)').first()?.json?.results || [];\n\n// Get TV series results\nconst tvRes = $('TMDB Discover Web Series (28d)').first()?.json?.results || [];\n\n// Image URLs\nconst imgBase = 'https://image.tmdb.org/t/p/w500';\nconst backdropBase = 'https://image.tmdb.org/t/p/w1280';\n\n// ------------------------------------\n// PROCESS MOVIES\n// ------------------------------------\n\nfor (const m of movieRes) {\n\n  if (!m.id || !m.title) continue;\n\n  items.push({\n    json: {\n      tmdb_id: m.id,\n      media_type: 'movie',\n      title: m.title,\n      release_date: m.release_date || null,\n      original_language: m.original_language || 'unknown',\n      rating: m.vote_average || 0,\n      overview: m.overview || '',\n\n      poster_url: m.poster_path\n        ? `${imgBase}${m.poster_path}`\n        : null,\n\n      backdrop_url: m.backdrop_path\n        ? `${backdropBase}${m.backdrop_path}`\n        : null,\n\n      source_name: 'TMDB',\n      source_url: `https://www.themoviedb.org/movie/${m.id}`,\n\n      verification_status: 'confirmed',\n      verified_at: new Date().toISOString()\n    }\n  });\n}\n\n\n// ------------------------------------\n// PROCESS TV SERIES\n// ------------------------------------\n\nfor (const t of tvRes) {\n\n  if (!t.id || !t.name) continue;\n\n  items.push({\n    json: {\n      tmdb_id: t.id,\n      media_type: 'tv',\n      title: t.name,\n      release_date: t.first_air_date || null,\n      original_language: t.original_language || 'unknown',\n      rating: t.vote_average || 0,\n      overview: t.overview || '',\n\n      poster_url: t.poster_path\n        ? `${imgBase}${t.poster_path}`\n        : null,\n\n      backdrop_url: t.backdrop_path\n        ? `${backdropBase}${t.backdrop_path}`\n        : null,\n\n      source_name: 'TMDB',\n      source_url: `https://www.themoviedb.org/tv/${t.id}`,\n\n      verification_status: 'confirmed',\n      verified_at: new Date().toISOString()\n    }\n  });\n}\n\n\n// ------------------------------------\n// REMOVE DUPLICATES\n// ------------------------------------\n\nconst seen = new Set();\nconst unique = [];\n\nfor (const item of items) {\n\n  const key = `${item.json.media_type}:${item.json.tmdb_id}`;\n\n  if (seen.has(key)) continue;\n\n  seen.add(key);\n  unique.push(item);\n}\n\n\n// ------------------------------------\n// RETURN RESULTS\n// ------------------------------------\n\nreturn unique.slice(0, 40);"
+      },
+      "id": "05659c42-0fc1-461b-b7b0-d0e3b50d7b81",
+      "name": "Normalize & Deduplicate Releases",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/{{ $json.media_type }}/{{ $json.tmdb_id }}/watch/providers",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.tmdb_api_key }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "da94cb0a-52a7-455a-a2dc-c1fcba3267d3",
+      "name": "Fetch Real OTT Providers (IN)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const baseItems = $('Normalize & Deduplicate Releases').all();\nconst providerItems = $input.all();\n\nconst out = [];\nfor (let i = 0; i < baseItems.length; i++) {\n  const r = baseItems[i].json;\n  const prov = providerItems[i]?.json?.results?.IN || {};\n  const flatrate = (prov.flatrate || []).map(p => p.provider_name);\n  const rent = (prov.rent || []).map(p => p.provider_name);\n  const buy = (prov.buy || []).map(p => p.provider_name);\n\n  const channel = flatrate.length > 0 ? 'ott' : 'theatrical';\n\n  out.push({\n    json: {\n      tmdb_id: r.tmdb_id,\n      media_type: r.media_type,\n      channel,\n      title: r.title,\n      original_language: r.original_language,\n      release_date: r.release_date,\n      poster_url: r.poster_url,\n      ott_platforms: flatrate,\n      rent_platforms: rent,\n      buy_platforms: buy,\n      watch_link: prov.link || r.source_url,\n      source_name: r.source_name,\n      source_url: r.source_url,\n      verification_status: r.verification_status,\n      verified_at: r.verified_at\n    }\n  });\n}\nreturn out;"
+      },
+      "id": "e44d63ba-6acf-4acf-8076-819ae2cd8607",
+      "name": "Attach Verified OTT Providers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build 28-Day Window & Params').first().json.supabase_url }}/rest/v1/releases?on_conflict=tmdb_id,media_type,release_date,channel",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.supabase_service_key }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Build 28-Day Window & Params').first().json.supabase_service_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tmdb_id: $json.tmdb_id, media_type: $json.media_type, channel: $json.channel, title: $json.title, original_language: $json.original_language, release_date: $json.release_date, verification_status: $json.verification_status, source_name: $json.source_name, source_url: $json.source_url, verified_at: $json.verified_at }) }}",
+        "options": {}
+      },
+      "id": "eb996148-82c5-4ed2-8170-733eb4a1c751",
+      "name": "Upsert Real Releases to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1648,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $('Attach Verified OTT Providers').all().map(x => x.json);\nconst pinRes = $('Resolve Real Indian PIN Code').first()?.json || [];\nconst po = Array.isArray(pinRes) && pinRes[0]?.Status === 'Success' ? pinRes[0].PostOffice?.[0] : null;\n\nconst locationText = po\n  ? `${po.Name}, ${po.District}, ${po.State} (${po.Pincode})`\n  : 'PIN location unresolved';\n\nconst window = $('Build 28-Day Window & Params').first().json;\nconst top = rows.slice(0, 12).map(r => {\n  const tag = r.ott_platforms.length ? `OTT: ${r.ott_platforms.join(', ')}` : 'Theatrical / Pending OTT';\n  return `• *${r.title}* (${r.original_language.toUpperCase()} | ${r.release_date}) — ${tag}`;\n}).join('\\n');\n\nconst message = `🎬 *CINEPHILE Real-Time Radar*\\n📍 ${locationText}\\n🗓 ${window.date_from} → ${window.date_to}\\n\\n${top}\\n\\nSynced ${rows.length} verified TMDB titles.`;\n\nreturn [{ json: { message, count: rows.length, location: locationText, telegram_chat_id: window.telegram_chat_id } }];"
+      },
+      "id": "80cbdfdc-5e2e-4fb0-8e79-554e5d5a8057",
+      "name": "Format Telegram Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1904,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "disable_web_page_preview": true,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "06ff4f93-a505-46c2-9ea0-f22e1ccca562",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        320
+      ],
+      "webhookId": "ee810e52-cde8-4315-a5f1-853bc75a88d8",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Schedule Every 3 Hours": {
+      "main": [
+        [
+          {
+            "node": "Build 28-Day Window & Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dynamic Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build 28-Day Window & Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build 28-Day Window & Params": {
+      "main": [
+        [
+          {
+            "node": "Resolve Real Indian PIN Code",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TMDB Discover Movies (28d)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TMDB Discover Web Series (28d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMDB Discover Movies (28d)": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Releases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMDB Discover Web Series (28d)": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Releases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate Releases": {
+      "main": [
+        [
+          {
+            "node": "Fetch Real OTT Providers (IN)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Real OTT Providers (IN)": {
+      "main": [
+        [
+          {
+            "node": "Attach Verified OTT Providers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Verified OTT Providers": {
+      "main": [
+        [
+          {
+            "node": "Upsert Real Releases to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Real Releases to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Format Telegram Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Telegram Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": null,
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "2XTvQ85kj4u4Qpcg",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2027-01-01T07:49:57.927Z",
+      "updatedAt": "2027-01-01T07:49:57.927Z"
+    }
+  ],
+  "activeVersion": null
+}
