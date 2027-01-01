@@ -1,0 +1,1671 @@
+{
+  "id": "rsg4fxM6jOwrAPvC",
+  "name": "Pinterest Engine - Master Pipeline",
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2026-12-29T07:19:35.697Z",
+  "updatedAt": "2026-12-29T07:25:37.851Z",
+  "isArchived": false,
+  "versionId": "04cf877f-26a3-4898-82b5-da4176af55f7",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d7eac79b-0ca9-49cb-ad5e-9aeaf6e8fb71",
+      "name": "Test Trigger (Manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        672,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "app_config",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "default"
+            }
+          ]
+        }
+      },
+      "id": "c34c0340-06b2-4f55-8d40-cd5998070be1",
+      "name": "Load App Config",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        944,
+        896
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "3725848e-8017-4e31-bf6c-bed3e1825a85",
+      "name": "Every 6 Hours (IST)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://{{ $json.pinterest_env === \"production\" ? \"api\" : \"api-sandbox\" }}.pinterest.com/v5/boards/{{ $json.selected_board_id }}/pins",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "page_size",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {}
+        }
+      },
+      "id": "807c5438-e053-40f1-a196-f0cac77b3b9e",
+      "name": "Fetch Board Pins (Pinterest v5)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1168,
+        896
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const boardId = $('Load App Config').first().json.selected_board_id;\nconst out = [];\nfor (const item of $input.all()) {\n  const pins = item.json.items || [];\n  for (const p of pins) {\n    const imgs = p.media?.images || {};\n    const bestUrl = imgs.originals?.url || imgs['1200x']?.url || imgs['600x']?.url || imgs['400x300']?.url;\n    if (!p.id || !bestUrl) continue;\n    out.push({\n      json: {\n        pin_id: String(p.id),\n        board_id: String(p.board_id || boardId),\n        source_url: p.link || ('https://www.pinterest.com/pin/' + p.id + '/'),\n        image_url: bestUrl,\n        pin_title: p.title || '',\n        pin_description: p.description || '',\n        pin_metadata: p,\n      },\n    });\n  }\n}\nreturn out;"
+      },
+      "id": "356f86f8-a4d5-4402-960d-e766e7bbd43e",
+      "name": "Extract Pin Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "pins_queue",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "pin_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.pin_id }}"
+            }
+          ]
+        }
+      },
+      "id": "8de5760b-a81d-46da-8244-ae2aae0b2e4d",
+      "name": "Check Existing Pin",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        896
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "23eef923-f7c6-436f-92c3-e5948760ec9e",
+      "name": "Is New Pin?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "pins_queue",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "pin_id",
+              "fieldValue": "={{ $(\"Extract Pin Metadata\").item.json.pin_id }}"
+            },
+            {
+              "fieldId": "board_id",
+              "fieldValue": "={{ $(\"Extract Pin Metadata\").item.json.board_id }}"
+            },
+            {
+              "fieldId": "source_url",
+              "fieldValue": "={{ $(\"Extract Pin Metadata\").item.json.source_url }}"
+            },
+            {
+              "fieldId": "image_url",
+              "fieldValue": "={{ $(\"Extract Pin Metadata\").item.json.image_url }}"
+            },
+            {
+              "fieldId": "pin_title",
+              "fieldValue": "={{ $(\"Extract Pin Metadata\").item.json.pin_title }}"
+            },
+            {
+              "fieldId": "pin_description",
+              "fieldValue": "={{ $(\"Extract Pin Metadata\").item.json.pin_description }}"
+            },
+            {
+              "fieldId": "pin_metadata",
+              "fieldValue": "={{ JSON.stringify($(\"Extract Pin Metadata\").item.json.pin_metadata) }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "discovered"
+            }
+          ]
+        }
+      },
+      "id": "462c9916-2de9-4aa3-828b-9f76a4b2921b",
+      "name": "Queue New Pin in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2064,
+        896
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "pin_id",
+              "name": "pin_id",
+              "value": "={{ $json.pin_id }}",
+              "type": "string"
+            },
+            {
+              "id": "image_url",
+              "name": "image_url",
+              "value": "={{ $json.image_url }}",
+              "type": "string"
+            },
+            {
+              "id": "pin_title",
+              "name": "pin_title",
+              "value": "={{ $json.pin_title || \"Aesthetic Recreation\" }}",
+              "type": "string"
+            },
+            {
+              "id": "pin_description",
+              "name": "pin_description",
+              "value": "={{ $json.pin_description || \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "414b1f2d-98a4-4cb3-836f-a6270d9ddb99",
+      "name": "Pin Job Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1472,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.image_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "5745dea0-a31f-4c52-bce3-7a6359a26716",
+      "name": "Download Source Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1696,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-2.5-pro"
+        },
+        "text": "Perform a forensic computer-vision breakdown of this photograph so another AI image generator can recreate the exact aesthetic when a user uploads their own reference portrait.\n\nOutput a detailed, structured technical analysis covering:\n1. SUBJECT & POSE: Exact body orientation, head tilt, gaze direction, hand placement, expression.\n2. WARDROBE & TEXTURES: Garment silhouettes, fabric weaves, stitching, accessories, skin/hair texture.\n3. LIGHTING SETUP: Key/fill/rim light positions, color temperature (Kelvin), shadow hardness, specular highlights, catchlights.\n4. CAMERA & OPTICS: Estimated focal length (mm), aperture/depth-of-field, lens character, film stock/sensor grain, shutter feel.\n5. COLOR PALETTE & GRADING: Dominant hex colors, shadow/highlight tinting, contrast curve, saturation profile.\n6. COMPOSITION & ENVIRONMENT: Framing (close-up/medium/full), camera height/angle, background elements, negative space.\n\nBe strictly observational. Do not invent unseen details.",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "id": "8c8a607c-1800-43d6-9dfd-9e7d38da4bc2",
+      "name": "Analyze Image Forensics (Gemini Vision)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PgNIAuB3HispVpOe",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Pin Title: {{ $(\"Pin Job Context\").item.json.pin_title }}\nPin Description: {{ $(\"Pin Job Context\").item.json.pin_description }}\n\nForensic Vision Breakdown:\n{{ JSON.stringify($json.content?.parts?.[0]?.text || $json) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are AestheticAIStudio's Senior Reverse Image Prompt Engineer & Quality Critic.\n\nYour job:\n1. Convert the Forensic Vision Breakdown into a high-precision, copyable image-generation prompt designed for users who upload their OWN reference portrait photo.\n2. Begin master_prompt with explicit identity-preservation instructions: \"[SUBJECT: preserve the exact facial identity, bone structure, skin tone, and features from the uploaded reference photo]\" followed by exact pose, wardrobe, lighting, camera/optics, color grading, and environment.\n3. Strip empty buzzwords (\"8k masterpiece\", \"hyperrealistic\"). Use concrete photographic, optical, and material language.\n4. Self-audit the prompt: score 1-10 in critic_score (rejecting hallucinated details) and refine until critic_score >= 8.\n5. Write an engaging Instagram caption (ig_caption) containing a short hook, the full copyable prompt inside a clear block, and a 2-line tip on what selfie/reference photo works best, plus 15-20 relevant hashtags.\n\nReturn raw JSON only matching the schema. DO NOT wrap in markdown code blocks."
+        }
+      },
+      "id": "1bda509e-ad9c-4c68-9d61-0250f2bc9137",
+      "name": "Prompt Architect & Critic Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2176,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-4-6"
+        },
+        "options": {
+          "maxTokensToSample": 2500,
+          "temperature": 0.4
+        }
+      },
+      "id": "d4e72b8c-b4e3-4569-95e5-5507c35a35b8",
+      "name": "Claude Sonnet 4.6 Architect",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        2144,
+        928
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "NKI1ps71h5nRF8xg",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"master_prompt\":{\"type\":\"string\"},\"negative_prompt\":{\"type\":\"string\"},\"camera_params\":{\"type\":\"object\",\"properties\":{\"focal_length\":{\"type\":\"string\"},\"aperture\":{\"type\":\"string\"},\"lighting_style\":{\"type\":\"string\"},\"aspect_ratio\":{\"type\":\"string\"}},\"required\":[\"focal_length\",\"aperture\",\"lighting_style\",\"aspect_ratio\"]},\"recreation_guide\":{\"type\":\"string\"},\"critic_score\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":10},\"critic_feedback\":{\"type\":\"string\"},\"ig_caption\":{\"type\":\"string\"},\"ig_hashtags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"title\",\"master_prompt\",\"negative_prompt\",\"camera_params\",\"recreation_guide\",\"critic_score\",\"critic_feedback\",\"ig_caption\",\"ig_hashtags\"]}",
+        "autoFix": true,
+        "customizeRetryPrompt": true,
+        "prompt": "Instructions:\n--------------\n{instructions}\n--------------\nCompletion:\n--------------\n{completion}\n--------------\nError:\n--------------\n{error}\n--------------\nReturn ONLY valid JSON matching the schema. DO NOT wrap the output in a markdown code block."
+      },
+      "id": "72ba306f-0da0-4bd4-9e42-4657bfb982e0",
+      "name": "Parse Prompt Package JSON",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2272,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "pins_queue",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Pin Job Context\").item.json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "reviewed"
+            },
+            {
+              "fieldId": "pin_title",
+              "fieldValue": "={{ $json.output.title || $(\"Pin Job Context\").item.json.pin_title }}"
+            },
+            {
+              "fieldId": "vision_forensics",
+              "fieldValue": "={{ JSON.stringify($(\"Analyze Image Forensics (Gemini Vision)\").item.json) }}"
+            },
+            {
+              "fieldId": "master_prompt",
+              "fieldValue": "={{ $json.output.master_prompt }}"
+            },
+            {
+              "fieldId": "negative_prompt",
+              "fieldValue": "={{ $json.output.negative_prompt }}"
+            },
+            {
+              "fieldId": "camera_params",
+              "fieldValue": "={{ JSON.stringify($json.output.camera_params) }}"
+            },
+            {
+              "fieldId": "recreation_guide",
+              "fieldValue": "={{ $json.output.recreation_guide }}"
+            },
+            {
+              "fieldId": "critic_score",
+              "fieldValue": "={{ $json.output.critic_score }}"
+            },
+            {
+              "fieldId": "critic_feedback",
+              "fieldValue": "={{ $json.output.critic_feedback }}"
+            },
+            {
+              "fieldId": "ig_caption",
+              "fieldValue": "={{ $json.output.ig_caption }}"
+            },
+            {
+              "fieldId": "ig_hashtags",
+              "fieldValue": "={{ $json.output.ig_hashtags }}"
+            }
+          ]
+        }
+      },
+      "id": "04aa7e03-b698-4b77-a526-23fa9896f17e",
+      "name": "Save Engineered Prompt to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        704
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "app_config",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "default"
+            }
+          ]
+        }
+      },
+      "id": "ebfd80f8-e100-4975-bc21-6b54ae040267",
+      "name": "Load Renderer & Telegram Config",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        704
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.renderer_webhook_url }}/render",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: $(\"Save Engineered Prompt to Supabase\").item.json.image_url, title: $(\"Save Engineered Prompt to Supabase\").item.json.pin_title || \"Aesthetic Recreation\", master_prompt: $(\"Save Engineered Prompt to Supabase\").item.json.master_prompt, camera_params: $(\"Save Engineered Prompt to Supabase\").item.json.camera_params || {} }) }}",
+        "options": {}
+      },
+      "id": "4a9c5129-33db-42ac-82dc-f8bec6fd0c2a",
+      "name": "Render 2-Slide JPEG Carousel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2224,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const pin = $('Save Engineered Prompt to Supabase').item.json;\nconst rendered = $input.item.json;\nreturn [\n  {\n    json: { pin_queue_id: pin.id, pin_id: pin.pin_id, slide: 1, filename: pin.pin_id + '-slide1.jpg' },\n    binary: {\n      data: await this.helpers.prepareBinaryData(Buffer.from(rendered.slide_1_jpeg_base64, 'base64'), pin.pin_id + '-slide1.jpg', 'image/jpeg'),\n    },\n  },\n  {\n    json: { pin_queue_id: pin.id, pin_id: pin.pin_id, slide: 2, filename: pin.pin_id + '-slide2.jpg' },\n    binary: {\n      data: await this.helpers.prepareBinaryData(Buffer.from(rendered.slide_2_jpeg_base64, 'base64'), pin.pin_id + '-slide2.jpg', 'image/jpeg'),\n    },\n  },\n];"
+      },
+      "id": "32e4e4ea-6136-4317-88d0-0db56593e7dc",
+      "name": "Prepare Slide Binaries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2448,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.SUPABASE_URL }}/storage/v1/object/aesthetic-assets/{{ $json.filename }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "image/jpeg"
+            },
+            {
+              "name": "x-upsert",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "d2725550-c674-4994-a01f-f758893e1231",
+      "name": "Upload JPEG to Supabase Storage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2672,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "pins_queue",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Save Engineered Prompt to Supabase\").first().json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "awaiting_approval"
+            },
+            {
+              "fieldId": "slide_1_url",
+              "fieldValue": "={{ $vars.SUPABASE_URL }}/storage/v1/object/public/aesthetic-assets/{{ $(\"Save Engineered Prompt to Supabase\").first().json.pin_id }}-slide1.jpg"
+            },
+            {
+              "fieldId": "slide_2_url",
+              "fieldValue": "={{ $vars.SUPABASE_URL }}/storage/v1/object/public/aesthetic-assets/{{ $(\"Save Engineered Prompt to Supabase\").first().json.pin_id }}-slide2.jpg"
+            }
+          ]
+        }
+      },
+      "id": "5e9564cd-6ba2-4e66-b0d8-77e63fd8fbe2",
+      "name": "Save Slide URLs & Mark Awaiting Approval",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2896,
+        704
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Load Renderer & Telegram Config\").first().json.telegram_chat_id }}",
+        "text": "=✨ New AestheticAIStudio Post Ready\\n\\nTitle: {{ $json.pin_title }}\\nScore: {{ $json.critic_score }}/10\\nPrompt Preview:\\n{{ ($json.master_prompt || \"\").slice(0, 350) }}...\\n\\nSlide 1: {{ $json.slide_1_url }}\\nSlide 2: {{ $json.slide_2_url }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Approve & Publish",
+                    "additionalFields": {
+                      "callback_data": "=approve:{{ $json.id }}"
+                    }
+                  },
+                  {
+                    "text": "🔄 Regenerate",
+                    "additionalFields": {
+                      "callback_data": "=regen:{{ $json.id }}"
+                    }
+                  },
+                  {
+                    "text": "❌ Reject",
+                    "additionalFields": {
+                      "callback_data": "=reject:{{ $json.id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "id": "1389512c-1b70-4822-8422-00910997ed9a",
+      "name": "Request Telegram Approval",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        3120,
+        704
+      ],
+      "webhookId": "2f7fa25a-8e32-4f53-9a7e-5bf74e115df2",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "55de005f-5dfc-432e-b4b1-f64f0b58bcc4",
+      "name": "On Telegram Approval Button",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        288
+      ],
+      "webhookId": "f0050df8-c726-47c8-b0e1-b8179baba723",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "action",
+              "name": "action",
+              "value": "={{ ($json.callback_query?.data || \"\").split(\":\")[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "pin_queue_id",
+              "name": "pin_queue_id",
+              "value": "={{ ($json.callback_query?.data || \"\").split(\":\")[1] }}",
+              "type": "string"
+            },
+            {
+              "id": "chat_id",
+              "name": "chat_id",
+              "value": "={{ String($json.callback_query?.message?.chat?.id || \"\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f655b802-c9f9-4b68-866f-2f0ae968f71a",
+      "name": "Parse Callback Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.action }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "approve"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d6ad1400-809b-4bb1-bbde-bf0c0f4c46cc",
+      "name": "Is Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "app_config",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "default"
+            }
+          ]
+        }
+      },
+      "id": "e913db9b-4044-4b7a-9566-ec8e86527e3f",
+      "name": "Load IG Config",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "pins_queue",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Parse Callback Payload\").first().json.pin_queue_id }}"
+            }
+          ]
+        }
+      },
+      "id": "1fd9246c-d0e4-4a7e-ba8e-f324cef4dd26",
+      "name": "Load Approved Pin",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        96
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.SUPABASE_URL }}/rest/v1/rpc/get_daily_publish_quota",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {}
+      },
+      "id": "5bea60d5-59ba-453e-8a4a-459dbda1493a",
+      "name": "Check Daily Post Quota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1584,
+        96
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.can_publish }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "768c4781-9963-491c-9e3e-d4a2877a2c11",
+      "name": "Under Daily Limit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2112,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $(\"Load IG Config\").first().json.ig_user_id }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: $(\"Load Approved Pin\").first().json.slide_1_url, is_carousel_item: true }) }}",
+        "options": {}
+      },
+      "id": "aaa58e5e-c7c1-4d1d-94f1-52ae9ef601f0",
+      "name": "Create IG Slide 1 Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2528,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $(\"Load IG Config\").first().json.ig_user_id }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: $(\"Load Approved Pin\").first().json.slide_2_url, is_carousel_item: true }) }}",
+        "options": {}
+      },
+      "id": "6ca9d854-3985-4bdc-88fb-9352008b7fc8",
+      "name": "Create IG Slide 2 Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2752,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $(\"Load IG Config\").first().json.ig_user_id }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ media_type: \"CAROUSEL\", children: [$(\"Create IG Slide 1 Container\").first().json.id, $(\"Create IG Slide 2 Container\").first().json.id], caption: $(\"Load Approved Pin\").first().json.ig_caption + \"\\n\\n\" + ($(\"Load Approved Pin\").first().json.ig_hashtags || []).map(h => h.startsWith(\"#\") ? h : \"#\" + h).join(\" \") }) }}",
+        "options": {}
+      },
+      "id": "c80855c0-8b5e-4d82-98a4-607ab3501edb",
+      "name": "Create IG Carousel Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2976,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {},
+      "id": "be50692a-04d1-48f3-802b-3c91c4740ce1",
+      "name": "Wait 5s for IG Ingestion",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3200,
+        128
+      ],
+      "webhookId": "4ac375f4-2b2a-410b-ba86-d70751b8eb4b"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $(\"Load IG Config\").first().json.ig_user_id }}/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ creation_id: $(\"Create IG Carousel Container\").first().json.id }) }}",
+        "options": {}
+      },
+      "id": "9b9cd8f6-ad46-4e84-9015-39aa3b5a8e3c",
+      "name": "Publish Carousel to Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3424,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "pins_queue",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Parse Callback Payload\").first().json.pin_queue_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "published"
+            },
+            {
+              "fieldId": "ig_media_id",
+              "fieldValue": "={{ $json.id }}"
+            },
+            {
+              "fieldId": "published_at",
+              "fieldValue": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      },
+      "id": "eba6f374-16a4-4eef-9936-4c15eeffc15e",
+      "name": "Mark Published in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3648,
+        128
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Parse Callback Payload\").first().json.chat_id }}",
+        "text": "=🚀 Published to Instagram! Media ID: {{ $(\"Publish Carousel to Instagram\").first().json.id }}",
+        "additionalFields": {}
+      },
+      "id": "961d037e-c8ae-4544-9ff3-7680e766cb33",
+      "name": "Notify Published on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        3872,
+        128
+      ],
+      "webhookId": "fd8576ee-1f5b-4a27-ab8c-d04beafdd7a2",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Parse Callback Payload\").first().json.chat_id }}",
+        "text": "=⏸️ Daily Instagram publish limit reached ({{ $json.posts_today }}/{{ $json.daily_limit }}). Pin remains queued.",
+        "additionalFields": {}
+      },
+      "id": "4f32e6d8-ff54-4a42-86ef-dfe8f1ca9d6d",
+      "name": "Notify Daily Limit Reached",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        2640,
+        192
+      ],
+      "webhookId": "f23f6562-89d2-41e1-bf78-abf823106f6d",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.action }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "regen"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "77ae8f36-ce52-45ea-9874-d2fba67f1993",
+      "name": "Is Regenerate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "pins_queue",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Parse Callback Payload\").first().json.pin_queue_id }}"
+            }
+          ]
+        }
+      },
+      "id": "5aed5073-2ccc-4555-908b-d7f4f56bac9a",
+      "name": "Load Pin for Regeneration",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        288
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "pins_queue",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Parse Callback Payload\").first().json.pin_queue_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "rejected"
+            }
+          ]
+        }
+      },
+      "id": "73b102c3-fd04-4cdf-af2b-c08c6e3e326d",
+      "name": "Mark Pin Rejected",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        480
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Test Trigger (Manual)": {
+      "main": [
+        [
+          {
+            "node": "Load App Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load App Config": {
+      "main": [
+        [
+          {
+            "node": "Fetch Board Pins (Pinterest v5)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 6 Hours (IST)": {
+      "main": [
+        [
+          {
+            "node": "Load App Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Board Pins (Pinterest v5)": {
+      "main": [
+        [
+          {
+            "node": "Extract Pin Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Pin Metadata": {
+      "main": [
+        [
+          {
+            "node": "Check Existing Pin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing Pin": {
+      "main": [
+        [
+          {
+            "node": "Is New Pin?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is New Pin?": {
+      "main": [
+        [
+          {
+            "node": "Queue New Pin in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue New Pin in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Pin Job Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pin Job Context": {
+      "main": [
+        [
+          {
+            "node": "Download Source Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Source Image": {
+      "main": [
+        [
+          {
+            "node": "Analyze Image Forensics (Gemini Vision)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Image Forensics (Gemini Vision)": {
+      "main": [
+        [
+          {
+            "node": "Prompt Architect & Critic Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt Architect & Critic Agent": {
+      "main": [
+        [
+          {
+            "node": "Save Engineered Prompt to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 4.6 Architect": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Prompt Architect & Critic Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Parse Prompt Package JSON",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Prompt Package JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Prompt Architect & Critic Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Engineered Prompt to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Load Renderer & Telegram Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Renderer & Telegram Config": {
+      "main": [
+        [
+          {
+            "node": "Render 2-Slide JPEG Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render 2-Slide JPEG Carousel": {
+      "main": [
+        [
+          {
+            "node": "Prepare Slide Binaries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Slide Binaries": {
+      "main": [
+        [
+          {
+            "node": "Upload JPEG to Supabase Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload JPEG to Supabase Storage": {
+      "main": [
+        [
+          {
+            "node": "Save Slide URLs & Mark Awaiting Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Slide URLs & Mark Awaiting Approval": {
+      "main": [
+        [
+          {
+            "node": "Request Telegram Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On Telegram Approval Button": {
+      "main": [
+        [
+          {
+            "node": "Parse Callback Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Callback Payload": {
+      "main": [
+        [
+          {
+            "node": "Is Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Approved?": {
+      "main": [
+        [
+          {
+            "node": "Load IG Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Regenerate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load IG Config": {
+      "main": [
+        [
+          {
+            "node": "Load Approved Pin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Approved Pin": {
+      "main": [
+        [
+          {
+            "node": "Check Daily Post Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Daily Post Quota": {
+      "main": [
+        [
+          {
+            "node": "Under Daily Limit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Under Daily Limit?": {
+      "main": [
+        [
+          {
+            "node": "Create IG Slide 1 Container",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Daily Limit Reached",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create IG Slide 1 Container": {
+      "main": [
+        [
+          {
+            "node": "Create IG Slide 2 Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create IG Slide 2 Container": {
+      "main": [
+        [
+          {
+            "node": "Create IG Carousel Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create IG Carousel Container": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s for IG Ingestion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s for IG Ingestion": {
+      "main": [
+        [
+          {
+            "node": "Publish Carousel to Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Carousel to Instagram": {
+      "main": [
+        [
+          {
+            "node": "Mark Published in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Published in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Notify Published on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Regenerate?": {
+      "main": [
+        [
+          {
+            "node": "Load Pin for Regeneration",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Pin Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Pin for Regeneration": {
+      "main": [
+        [
+          {
+            "node": "Pin Job Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "b5b89667-a0e7-4546-990b-66fbc75624eb",
+      "name": "1. Pinterest Board Ingestion",
+      "nodeIds": [
+        "c34c0340-06b2-4f55-8d40-cd5998070be1",
+        "807c5438-e053-40f1-a196-f0cac77b3b9e",
+        "356f86f8-a4d5-4402-960d-e766e7bbd43e",
+        "8de5760b-a81d-46da-8244-ae2aae0b2e4d",
+        "23eef923-f7c6-436f-92c3-e5948760ec9e",
+        "462c9916-2de9-4aa3-828b-9f76a4b2921b"
+      ],
+      "description": "Polls Pinterest v5 board, paginates with bookmark, deduplicates against Supabase pins_queue."
+    },
+    {
+      "id": "92a218e0-116d-4ce6-97d5-3293e4a66dc9",
+      "name": "2. Multi-Agent Prompt Engine",
+      "nodeIds": [
+        "414b1f2d-98a4-4cb3-836f-a6270d9ddb99",
+        "5745dea0-a31f-4c52-bce3-7a6359a26716",
+        "8c8a607c-1800-43d6-9dfd-9e7d38da4bc2",
+        "1bda509e-ad9c-4c68-9d61-0250f2bc9137",
+        "d4e72b8c-b4e3-4569-95e5-5507c35a35b8",
+        "72ba306f-0da0-4bd4-9e42-4657bfb982e0",
+        "04aa7e03-b698-4b77-a526-23fa9896f17e"
+      ],
+      "description": "Gemini 2.5 Pro Vision forensics + Claude Sonnet 4.6 Prompt Architect & Critic with structured JSON."
+    },
+    {
+      "id": "26a56fc2-ec02-474c-9f54-833168fdc827",
+      "name": "3. Carousel & Telegram Approval",
+      "nodeIds": [
+        "ebfd80f8-e100-4975-bc21-6b54ae040267",
+        "4a9c5129-33db-42ac-82dc-f8bec6fd0c2a",
+        "32e4e4ea-6136-4317-88d0-0db56593e7dc",
+        "d2725550-c674-4994-a01f-f758893e1231",
+        "5e9564cd-6ba2-4e66-b0d8-77e63fd8fbe2",
+        "1389512c-1b70-4822-8422-00910997ed9a"
+      ],
+      "description": "Renders 2-slide 1080x1350 JPEG carousel, uploads to Supabase Storage, sends Telegram buttons."
+    },
+    {
+      "id": "b85158db-291d-41df-a12f-bff6521f7f3f",
+      "name": "4. Instagram Carousel Publisher",
+      "nodeIds": [
+        "aaa58e5e-c7c1-4d1d-94f1-52ae9ef601f0",
+        "6ca9d854-3985-4bdc-88fb-9352008b7fc8",
+        "c80855c0-8b5e-4d82-98a4-607ab3501edb",
+        "be50692a-04d1-48f3-802b-3c91c4740ce1",
+        "9b9cd8f6-ad46-4e84-9015-39aa3b5a8e3c",
+        "eba6f374-16a4-4eef-9936-4c15eeffc15e",
+        "961d037e-c8ae-4544-9ff3-7680e766cb33"
+      ],
+      "description": "Creates 2 child containers + CAROUSEL parent, publishes via IG Graph API v27.0, updates DB."
+    }
+  ],
+  "settings": {
+    "errorWorkflow": "FHcmn7rLPcV1DmOr",
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "rsg4fxM6jOwrAPvC",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-29T07:19:35.705Z",
+      "updatedAt": "2026-12-29T07:19:35.705Z"
+    }
+  ],
+  "activeVersion": null
+}
