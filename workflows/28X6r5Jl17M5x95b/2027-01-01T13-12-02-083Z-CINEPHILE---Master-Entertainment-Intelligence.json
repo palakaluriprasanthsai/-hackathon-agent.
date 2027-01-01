@@ -1,0 +1,1356 @@
+{
+  "id": "28X6r5Jl17M5x95b",
+  "name": "CINEPHILE - Master Entertainment Intelligence",
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2026-12-31T17:56:02.061Z",
+  "updatedAt": "2027-01-01T04:43:51.328Z",
+  "isArchived": false,
+  "versionId": "eff3c6ce-471a-4005-81fc-139cbe2665aa",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 4
+            }
+          ]
+        }
+      },
+      "id": "bf8853d4-6a14-4e22-b1b0-9b4a8f5aaf50",
+      "name": "Every 4 Hours (Schedule)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "isWebhook",
+              "name": "isWebhook",
+              "type": "boolean",
+              "value": "={{ Boolean($json.headers || $json.webhookUrl) }}"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "type": "string",
+              "value": "={{ String($json.body?.mode ?? $json.mode ?? \"full\").toLowerCase().trim() }}"
+            },
+            {
+              "id": "userId",
+              "name": "userId",
+              "type": "string",
+              "value": "={{ String($json.body?.user_id ?? $json.user_id ?? \"scheduled-global\").trim() }}"
+            },
+            {
+              "id": "pincode",
+              "name": "pincode",
+              "type": "string",
+              "value": "={{ String($json.body?.pincode ?? $json.pincode ?? \"\").trim() }}"
+            },
+            {
+              "id": "languages",
+              "name": "languages",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.languages) ? $json.body.languages : (Array.isArray($json.languages) ? $json.languages : [\"te\", \"hi\", \"ta\", \"ml\", \"kn\", \"en\"]) }}"
+            },
+            {
+              "id": "dubbedLanguages",
+              "name": "dubbedLanguages",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.dubbed_languages) ? $json.body.dubbed_languages : (Array.isArray($json.dubbed_languages) ? $json.dubbed_languages : [\"te\"]) }}"
+            },
+            {
+              "id": "industries",
+              "name": "industries",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.industries) ? $json.body.industries : (Array.isArray($json.industries) ? $json.industries : [\"Tollywood\", \"Bollywood\", \"Kollywood\", \"Mollywood\", \"Hollywood\", \"Korean\"]) }}"
+            },
+            {
+              "id": "contentType",
+              "name": "contentType",
+              "type": "string",
+              "value": "={{ String($json.body?.content_type ?? $json.content_type ?? \"movies_and_series\").trim() }}"
+            },
+            {
+              "id": "dateRange",
+              "name": "dateRange",
+              "type": "number",
+              "value": "={{ Number($json.body?.date_range ?? $json.date_range ?? 14) }}"
+            },
+            {
+              "id": "releaseType",
+              "name": "releaseType",
+              "type": "string",
+              "value": "={{ String($json.body?.release_type ?? $json.release_type ?? \"all\").trim() }}"
+            },
+            {
+              "id": "watchRegion",
+              "name": "watchRegion",
+              "type": "string",
+              "value": "={{ String($json.body?.region ?? $json.region ?? \"IN\").toUpperCase().trim() }}"
+            },
+            {
+              "id": "windowStart",
+              "name": "windowStart",
+              "type": "string",
+              "value": "={{ $now.minus({ days: Number($json.body?.date_range ?? $json.date_range ?? 14) || 14 }).toFormat(\"yyyy-MM-dd\") }}"
+            },
+            {
+              "id": "windowToday",
+              "name": "windowToday",
+              "type": "string",
+              "value": "={{ $now.toFormat(\"yyyy-MM-dd\") }}"
+            },
+            {
+              "id": "windowEnd",
+              "name": "windowEnd",
+              "type": "string",
+              "value": "={{ $now.plus({ days: Number($json.body?.date_range ?? $json.date_range ?? 14) || 14 }).toFormat(\"yyyy-MM-dd\") }}"
+            },
+            {
+              "id": "notifyTelegram",
+              "name": "notifyTelegram",
+              "type": "boolean",
+              "value": "={{ Boolean($json.body?.notify_telegram ?? $json.notify_telegram ?? false) }}"
+            },
+            {
+              "id": "telegramChatId",
+              "name": "telegramChatId",
+              "type": "string",
+              "value": "={{ String($json.body?.telegram_chat_id ?? $json.telegram_chat_id ?? \"\").trim() }}"
+            },
+            {
+              "id": "validationError",
+              "name": "validationError",
+              "type": "string",
+              "value": "={{ (() => { const allowedModes = [\"ott\", \"theatrical\", \"upcoming\", \"trailers\", \"theatres\", \"full\"]; const m = String($json.body?.mode ?? $json.mode ?? \"full\").toLowerCase().trim(); const dr = Number($json.body?.date_range ?? $json.date_range ?? 14); const pin = String($json.body?.pincode ?? $json.pincode ?? \"\").trim(); const errors = []; if (!allowedModes.includes(m)) errors.push(\"mode must be one of: \" + allowedModes.join(\", \")); if (Number.isNaN(dr) || dr < 1 || dr > 90) errors.push(\"date_range must be a number between 1 and 90\"); if (m === \"theatres\" && !/^\\d{6}$/.test(pin)) errors.push(\"pincode must be a valid 6-digit Indian PIN code when mode=theatres\"); if (pin && !/^\\d{6}$/.test(pin)) errors.push(\"pincode must be 6 digits when provided\"); return errors.join(\"; \"); })() }}"
+            },
+            {
+              "id": "valid",
+              "name": "valid",
+              "type": "boolean",
+              "value": "={{ (() => { const allowedModes = [\"ott\", \"theatrical\", \"upcoming\", \"trailers\", \"theatres\", \"full\"]; const m = String($json.body?.mode ?? $json.mode ?? \"full\").toLowerCase().trim(); const dr = Number($json.body?.date_range ?? $json.date_range ?? 14); const pin = String($json.body?.pincode ?? $json.pincode ?? \"\").trim(); if (!allowedModes.includes(m)) return false; if (Number.isNaN(dr) || dr < 1 || dr > 90) return false; if (m === \"theatres\" && !/^\\d{6}$/.test(pin)) return false; if (pin && !/^\\d{6}$/.test(pin)) return false; return true; })() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "09b4990e-4c3e-4fc3-a42d-6e53a9426f81",
+      "name": "Validate & Normalize Preferences",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cinephile/sync",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "130cd411-de5f-4c29-868f-842b27bfa782",
+      "name": "Dashboard Sync Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        992
+      ],
+      "webhookId": "a0833362-fcd6-411c-af02-f9df6b592690"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "106ad738-22e6-4180-8bd3-fba55310abe2",
+      "name": "Are Preferences Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "ott"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "OTT Releases"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "theatrical"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Theatrical Releases"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "upcoming"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Upcoming Releases"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "trailers"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Trailers & Teasers"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "theatres"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Nearby Theatres"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "ignoreCase": true,
+          "renameFallbackOutput": "Full Discovery"
+        }
+      },
+      "id": "306f1f66-3a88-470f-9216-c67c0be661d0",
+      "name": "Route Intelligence Module",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        752,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.themoviedb.org/3/discover/movie",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "watch_region",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.watchRegion }}"
+            },
+            {
+              "name": "with_watch_monetization_types",
+              "value": "flatrate|free|ads"
+            },
+            {
+              "name": "primary_release_date.gte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowStart }}"
+            },
+            {
+              "name": "primary_release_date.lte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowToday }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "popularity.desc"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b7cee431-04d9-478d-b64f-adcf35daac4a",
+      "name": "Fetch OTT Releases (TMDB)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        224
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OHXHCRW69ei0f5Bv",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "405624b3-7efd-46b3-9b8f-74dcf6679e05",
+      "name": "Combine Intelligence Results",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "upstream_error"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.error?.message || $json.message || \"Upstream API or AI enrichment failed\" }}"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "type": "string",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.mode || \"unknown\" }}"
+            },
+            {
+              "id": "statusCode",
+              "name": "statusCode",
+              "type": "number",
+              "value": "={{ /timeout/i.test($json.error?.message || \"\") ? 504 : (/429|rate/i.test($json.error?.message || \"\") ? 429 : 502) }}"
+            },
+            {
+              "id": "timestamp",
+              "name": "timestamp",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "507ee70b-b298-46e7-98ec-c28f7efb3720",
+      "name": "Format Structured Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2000,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.themoviedb.org/3/discover/movie",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "region",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.watchRegion }}"
+            },
+            {
+              "name": "with_release_type",
+              "value": "2|3"
+            },
+            {
+              "name": "release_date.gte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowStart }}"
+            },
+            {
+              "name": "release_date.lte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowToday }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "popularity.desc"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "51822fca-ecd8-4875-8b20-15cab86d1736",
+      "name": "Fetch Theatrical Releases (TMDB)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        512
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.themoviedb.org/3/discover/movie",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "region",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.watchRegion }}"
+            },
+            {
+              "name": "primary_release_date.gte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowToday }}"
+            },
+            {
+              "name": "primary_release_date.lte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowEnd }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "popularity.desc"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cef8e297-4d58-486c-9ef2-87a23329a244",
+      "name": "Fetch Upcoming Releases (TMDB)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "date"
+            },
+            {
+              "name": "maxResults",
+              "value": "20"
+            },
+            {
+              "name": "q",
+              "value": "={{ ($(\"Validate & Normalize Preferences\").item.json.languages[0] || \"Telugu\") + \" official trailer teaser movie\" }}"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.minus({ days: $(\"Validate & Normalize Preferences\").item.json.dateRange || 14 }).toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cafa4980-dfa5-4bf2-a18b-c7686d4df3fe",
+      "name": "Search Official Trailers (YouTube)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        896
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.postalpincode.in/pincode/{{ $(\"Validate & Normalize Preferences\").item.json.pincode }}",
+        "options": {}
+      },
+      "id": "ea0e4df3-260e-4781-b9e4-d324a6985dd0",
+      "name": "Resolve Indian PIN Code",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        944,
+        1280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://places.googleapis.com/v1/places:searchText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "places.displayName,places.formattedAddress,places.location,places.googleMapsUri,places.rating"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"textQuery\": \"movie theatres near \" + ($json[0]?.PostOffice?.[0]?.District || \"\") + \" \" + ($json[0]?.PostOffice?.[0]?.State || \"\") + \" \" + $(\"Validate & Normalize Preferences\").item.json.pincode + \", India\", \"maxResultCount\": 15 } }}",
+        "options": {}
+      },
+      "id": "5f93aef0-2fd7-4c33-b54a-58adc2670cc0",
+      "name": "Find Nearby Theatres (Places)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        1088
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OHXHCRW69ei0f5Bv",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.themoviedb.org/3/discover/movie",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "region",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.watchRegion }}"
+            },
+            {
+              "name": "primary_release_date.gte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowStart }}"
+            },
+            {
+              "name": "primary_release_date.lte",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.windowEnd }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "popularity.desc"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6802d141-62c5-4403-8346-39fa845d370e",
+      "name": "Fetch Full Discovery (TMDB)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        1424
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "lV8kWitew4Rqj481",
+          "name": "Header"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"validation_error\", \"message\": $(\"Validate & Normalize Preferences\").item.json.validationError, \"expected_schema\": { \"user_id\": \"string\", \"mode\": \"ott|theatrical|upcoming|trailers|theatres|full\", \"pincode\": \"6-digit string (required for mode=theatres)\", \"languages\": \"string[]\", \"dubbed_languages\": \"string[]\", \"industries\": \"string[]\", \"content_type\": \"movie|tv|movies_and_series\", \"date_range\": \"number (1-90)\" } } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "76b365e2-d322-4259-be88-b401d7c2b2c1",
+      "name": "Respond 400 Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are the CINEPHILE Entertainment Intelligence Engine. Analyze the verified API payload below and return STRICT JSON only.\nRULES:\n1. NEVER invent streaming availability, Telugu dubbing status, showtimes, or ticket prices.\n2. Mark Telugu dubbing status strictly as \"Unverified\" unless explicit evidence exists in the payload.\n3. Return JSON with keys: module, summary, verification_status, total_items, highlights (array of {title, release_date, original_language, telugu_dubbing_status, confidence, source_note}), recommendation_note.\n\nUSER_PREFERENCES: {{ JSON.stringify({ mode: $(\"Validate & Normalize Preferences\").item.json.mode, languages: $(\"Validate & Normalize Preferences\").item.json.languages, dubbed_languages: $(\"Validate & Normalize Preferences\").item.json.dubbedLanguages, industries: $(\"Validate & Normalize Preferences\").item.json.industries, pincode: $(\"Validate & Normalize Preferences\").item.json.pincode, date_range: $(\"Validate & Normalize Preferences\").item.json.dateRange }) }}\n\nRAW_VERIFIED_DATA: {{ JSON.stringify($(\"Combine Intelligence Results\").item.json).slice(0, 12000) }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "16079910-f963-4868-90ab-0b2f559ea04d",
+      "name": "Enrich & Verify with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1648,
+        144
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PgNIAuB3HispVpOe",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "platform",
+              "name": "platform",
+              "type": "string",
+              "value": "CINEPHILE"
+            },
+            {
+              "id": "userId",
+              "name": "userId",
+              "type": "string",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.userId }}"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "type": "string",
+              "value": "={{ $(\"Validate & Normalize Preferences\").item.json.mode }}"
+            },
+            {
+              "id": "verifiedAt",
+              "name": "verifiedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "intelligence",
+              "name": "intelligence",
+              "type": "object",
+              "value": "={{ $json.content?.parts?.[0]?.text ? JSON.parse($json.content.parts[0].text) : ($json.text ? JSON.parse($json.text) : $json) }}"
+            },
+            {
+              "id": "rawCount",
+              "name": "rawCount",
+              "type": "number",
+              "value": "={{ ($(\"Combine Intelligence Results\").item.json.results || $(\"Combine Intelligence Results\").item.json.items || $(\"Combine Intelligence Results\").item.json.places || []).length }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "11808cd0-74c0-4ab7-891f-5112afd0ef0d",
+      "name": "Build Final API Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2000,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.isWebhook }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "da5e8c9c-1422-4521-a143-bda0a54b6a47",
+      "name": "Was Triggered by Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "4fef057c-fe1a-455e-b9ee-209db989bfc4",
+      "name": "Respond 200 Intelligence JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.notifyTelegram && Boolean($(\"Validate & Normalize Preferences\").item.json.telegramChatId) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "068885b7-ac24-4bc4-90ab-7f9ddf8fd821",
+      "name": "Should Send Telegram Digest?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2448,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Validate & Normalize Preferences\").item.json.telegramChatId }}",
+        "text": "=🎬 <b>CINEPHILE Intelligence Update</b>\n<b>Mode:</b> {{ $(\"Build Final API Payload\").item.json.mode }}\n<b>Items Checked:</b> {{ $(\"Build Final API Payload\").item.json.rawCount }}\n<b>Summary:</b> {{ $(\"Build Final API Payload\").item.json.intelligence?.summary || \"Fresh verified entertainment update ready.\" }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "38ca6c98-9dc8-43cf-b026-0454d245f088",
+      "name": "Send Telegram Digest",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        2672,
+        192
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "adcf1883-1a0b-4cbc-bd69-60b4f93cc571",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Validate & Normalize Preferences\").item.json.isWebhook }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0835cc9e-ec50-4185-b67d-c902f72505aa",
+      "name": "Is Error From Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2224,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": "={{ $(\"Format Structured Error\").item.json.statusCode || 502 }}"
+        }
+      },
+      "id": "0bfab29a-4cd2-404f-a3e8-b74d08375bbf",
+      "name": "Respond 5xx Execution Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2448,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "<__PLACEHOLDER_VALUE__Your Telegram Chat ID__>",
+        "text": "=⚠️ <b>CINEPHILE Scheduled Run Error</b>\n<b>Mode:</b> {{ $(\"Format Structured Error\").item.json.mode }}\n<b>Message:</b> {{ $(\"Format Structured Error\").item.json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "4dad72eb-27a3-4433-a406-3dae5b333174",
+      "name": "Alert Scheduled Error (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        2448,
+        896
+      ],
+      "webhookId": "b4c376ee-94cf-48b2-beda-76560e90df37",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 4 Hours (Schedule)": {
+      "main": [
+        [
+          {
+            "node": "Validate & Normalize Preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Normalize Preferences": {
+      "main": [
+        [
+          {
+            "node": "Are Preferences Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dashboard Sync Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Normalize Preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are Preferences Valid?": {
+      "main": [
+        [
+          {
+            "node": "Route Intelligence Module",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Intelligence Module": {
+      "main": [
+        [
+          {
+            "node": "Fetch OTT Releases (TMDB)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Theatrical Releases (TMDB)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Upcoming Releases (TMDB)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search Official Trailers (YouTube)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolve Indian PIN Code",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Full Discovery (TMDB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch OTT Releases (TMDB)": {
+      "main": [
+        [
+          {
+            "node": "Combine Intelligence Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Intelligence Results": {
+      "main": [
+        [
+          {
+            "node": "Enrich & Verify with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Structured Error": {
+      "main": [
+        [
+          {
+            "node": "Is Error From Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Theatrical Releases (TMDB)": {
+      "main": [
+        [
+          {
+            "node": "Combine Intelligence Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Upcoming Releases (TMDB)": {
+      "main": [
+        [
+          {
+            "node": "Combine Intelligence Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Official Trailers (YouTube)": {
+      "main": [
+        [
+          {
+            "node": "Combine Intelligence Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Indian PIN Code": {
+      "main": [
+        [
+          {
+            "node": "Find Nearby Theatres (Places)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Nearby Theatres (Places)": {
+      "main": [
+        [
+          {
+            "node": "Combine Intelligence Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Full Discovery (TMDB)": {
+      "main": [
+        [
+          {
+            "node": "Combine Intelligence Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich & Verify with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Build Final API Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Structured Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Final API Payload": {
+      "main": [
+        [
+          {
+            "node": "Was Triggered by Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was Triggered by Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Intelligence JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Should Send Telegram Digest?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Send Telegram Digest?": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Error From Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond 5xx Execution Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Scheduled Error (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "28X6r5Jl17M5x95b",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-31T17:56:02.065Z",
+      "updatedAt": "2026-12-31T17:56:02.065Z"
+    }
+  ],
+  "activeVersion": null
+}
