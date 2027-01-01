@@ -1,0 +1,233 @@
+{
+  "id": "XJQHa1hGwPTMt21F",
+  "name": "n8n to GitHub - Workflow Backup",
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2027-01-01T10:19:22.712Z",
+  "updatedAt": "2027-01-01T12:54:25.776Z",
+  "isArchived": false,
+  "versionId": "d4462c5c-4ee1-49f1-99b9-9c69b8c224af",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ffcb06a1-eb7e-4eee-981c-af4775814504",
+      "name": "Manual Backup Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:5678/api/v1/workflows",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-API-KEY",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1MzlmN2Q1Yi03ZDMxLTQ5OGEtYjU3ZS02NjIyZGQxN2JmM2MiLCJpc3MiOiJuOG4iLCJqdGkiOiJhNTllZTk5MC04NDc4LTQwMzItYWI5Yi1lZTk0ZDU5NmNmNTEiLCJpYXQiOjE3OTg3OTg3MjAsImV4cCI6MTgwNjU1MjAwMCwiYXVkIjoicHVibGljLWFwaSJ9.jCFqLx6lEAvzSd-t_M-omlEN2Ptej26if-2BWO3z5ts"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2bf44065-2051-4691-a070-5257f862dc94",
+      "name": "Get Workflows from Local n8n",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        336,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convert the n8n API response into one GitHub upload item per workflow.\nconst response = $input.first().json;\nconst workflows = Array.isArray(response.data)\n  ? response.data\n  : (Array.isArray(response) ? response : []);\n\nif (workflows.length === 0) {\n  throw new Error('No workflows were returned. Check the n8n API key and API response.');\n}\n\nconst timestamp = new Date().toISOString().replace(/[:.]/g, '-');\n\nreturn workflows.map((workflow) => {\n  const safeName = (workflow.name || 'unnamed-workflow')\n    .replace(/[^a-zA-Z0-9._-]+/g, '-')\n    .replace(/^-+|-+$/g, '');\n\n  const filePath = `workflows/${workflow.id}/${timestamp}-${safeName || 'workflow'}.json`;\n  const fileContent = JSON.stringify(workflow, null, 2);\n  const base64Content = Buffer.from(fileContent, 'utf8').toString('base64');\n\n  return {\n    json: {\n      workflowId: workflow.id,\n      workflowName: workflow.name || 'Unnamed workflow',\n      filePath,\n      base64Content\n    }\n  };\n});\n"
+      },
+      "id": "1543aa60-d5b1-45ce-b45a-deb0ff19899c",
+      "name": "Prepare Workflow JSON Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -416
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/repos/palakaluriprasanthsai/-hackathon-agent./contents/{{$json.filePath}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"message\": \"Automated backup: {{$json.workflowName}}\",\n  \"content\": \"{{$json.base64Content}}\"\n}",
+        "options": {}
+      },
+      "id": "c3bb15b2-f80a-4c31-959f-21863ac8523e",
+      "name": "Upload Backup to GitHub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        832,
+        -48
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LmZr4iwfs3PCOpRf",
+          "name": "Header Auth account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        -352
+      ],
+      "id": "d3d8cc58-505a-417d-9d69-5bb066e31507",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\n\nconst workflows = response.data || [];\n\nif (workflows.length === 0) {\n  throw new Error('No workflows found!');\n}\n\nconst timestamp = new Date()\n  .toISOString()\n  .replace(/[:.]/g, '-');\n\nreturn workflows.map(workflow => {\n  if (!workflow.id || !workflow.name) {\n    throw new Error('Workflow ID or name is missing');\n  }\n\n  const safeName = workflow.name\n    .replace(/[^a-zA-Z0-9._-]+/g, '-')\n    .replace(/^-+|-+$/g, '')\n    .slice(0, 100);\n\n  const filePath =\n    `workflows/${workflow.id}/${timestamp}-${safeName}.json`;\n\n  const workflowJson = JSON.stringify(workflow, null, 2);\n\n  const base64Content = Buffer\n    .from(workflowJson, 'utf8')\n    .toString('base64');\n\n  return {\n    json: {\n      workflowId: workflow.id,\n      workflowName: workflow.name,\n      filePath,\n      base64Content\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -48
+      ],
+      "id": "d5de6084-bc8e-45e8-8c19-95d3bd30f4d9",
+      "name": "Prepare Workflow JSON Files1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn [{\n  json: {\n    totalWorkflows: items.length,\n    workflows: items.map((item, index) => ({\n      number: index + 1,\n      name: item.json.workflowName,\n      id: item.json.workflowId\n    }))\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        352
+      ],
+      "id": "c6ed86dc-8e05-4512-8ae4-0051b39c390e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "palakaluriprasanthsai"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "-hackathon-agent.",
+          "mode": "list",
+          "cachedResultName": "-hackathon-agent.",
+          "cachedResultUrl": "https://github.com/palakaluriprasanthsai/-hackathon-agent."
+        },
+        "filePath": "={{ $json.filePath }}",
+        "fileContent": "={{ $json.base64Content }}",
+        "commitMessage": "={{ 'Automated backup: ' + $json.workflowName }}"
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        48
+      ],
+      "id": "ef31b6c2-b149-4f90-874f-49c0c481108a",
+      "name": "Create a file",
+      "webhookId": "2f06b55b-7141-4d8b-8dbe-eacc27edd1e4",
+      "credentials": {
+        "githubApi": {
+          "id": "N1RDDfSyzdCqdRUb",
+          "name": "GitHub account 2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Backup Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Workflows from Local n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Workflows from Local n8n": {
+      "main": [
+        [
+          {
+            "node": "Prepare Workflow JSON Files1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Workflow JSON Files": {
+      "main": [
+        []
+      ]
+    },
+    "Split Out": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare Workflow JSON Files1": {
+      "main": [
+        [
+          {
+            "node": "Create a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "XJQHa1hGwPTMt21F",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2027-01-01T10:19:22.722Z",
+      "updatedAt": "2027-01-01T10:19:22.722Z"
+    }
+  ],
+  "activeVersion": null
+}
