@@ -1,0 +1,321 @@
+{
+  "id": "FHcmn7rLPcV1DmOr",
+  "name": "Pinterest Engine - Global Error Alert",
+  "active": true,
+  "activeVersionId": "18aee85f-235a-459a-9cd8-44705bf578f4",
+  "createdAt": "2026-12-29T07:06:19.639Z",
+  "updatedAt": "2026-12-29T07:14:10.632Z",
+  "isArchived": false,
+  "versionId": "18aee85f-235a-459a-9cd8-44705bf578f4",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "21ff763d-3f30-4253-9713-aa303cb1efae",
+      "name": "Catch Workflow Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "76181c52-2ff2-4e62-a404-fca4c5d28703",
+      "name": "Log Error to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "create",
+        "tableId": "publish_logs",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "event_type",
+              "fieldValue": "workflow_error"
+            },
+            {
+              "fieldId": "status_code",
+              "fieldValue": "500"
+            },
+            {
+              "fieldId": "payload",
+              "fieldValue": "={{ JSON.stringify({ workflow: $json.workflow?.name, executionId: $json.execution?.id, node: $json.execution?.lastNodeExecuted, message: $json.execution?.error?.message }) }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a6d48f0b-8b19-4c33-9839-23429ab4eea6",
+      "name": "Load Telegram Target",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "getAll",
+        "tableId": "app_config",
+        "returnAll": false,
+        "limit": 1,
+        "filterType": "manual",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "default"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "6dDLi2NjoPWm1PtC",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "96333bfb-949f-4177-81de-c355fba75262",
+      "name": "Send Telegram Error Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "=🚨 *AestheticAIStudio Error*\\n*Workflow:* {{ $(\"Catch Workflow Error\").item.json.workflow?.name }}\\n*Node:* {{ $(\"Catch Workflow Error\").item.json.execution?.lastNodeExecuted }}\\n*Error:* {{ $(\"Catch Workflow Error\").item.json.execution?.error?.message }}"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "webhookId": "be78a8bd-0998-4efc-9882-c655dede02e9"
+    }
+  ],
+  "connections": {
+    "Catch Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Log Error to Supabase",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Load Telegram Target",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Telegram Target": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": null,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "FHcmn7rLPcV1DmOr",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-29T07:06:19.646Z",
+      "updatedAt": "2026-12-29T07:06:19.646Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "18aee85f-235a-459a-9cd8-44705bf578f4",
+    "workflowId": "FHcmn7rLPcV1DmOr",
+    "nodes": [
+      {
+        "id": "21ff763d-3f30-4253-9713-aa303cb1efae",
+        "name": "Catch Workflow Error",
+        "type": "n8n-nodes-base.errorTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          96
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "76181c52-2ff2-4e62-a404-fca4c5d28703",
+        "name": "Log Error to Supabase",
+        "type": "n8n-nodes-base.supabase",
+        "typeVersion": 1,
+        "position": [
+          224,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "create",
+          "tableId": "publish_logs",
+          "dataToSend": "defineBelow",
+          "fieldsUi": {
+            "fieldValues": [
+              {
+                "fieldId": "event_type",
+                "fieldValue": "workflow_error"
+              },
+              {
+                "fieldId": "status_code",
+                "fieldValue": "500"
+              },
+              {
+                "fieldId": "payload",
+                "fieldValue": "={{ JSON.stringify({ workflow: $json.workflow?.name, executionId: $json.execution?.id, node: $json.execution?.lastNodeExecuted, message: $json.execution?.error?.message }) }}"
+              }
+            ]
+          }
+        },
+        "credentials": {
+          "supabaseApi": {
+            "id": "6dDLi2NjoPWm1PtC",
+            "name": "Supabase account"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "a6d48f0b-8b19-4c33-9839-23429ab4eea6",
+        "name": "Load Telegram Target",
+        "type": "n8n-nodes-base.supabase",
+        "typeVersion": 1,
+        "position": [
+          224,
+          192
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "getAll",
+          "tableId": "app_config",
+          "returnAll": false,
+          "limit": 1,
+          "filterType": "manual",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "id",
+                "condition": "eq",
+                "keyValue": "default"
+              }
+            ]
+          }
+        },
+        "credentials": {
+          "supabaseApi": {
+            "id": "6dDLi2NjoPWm1PtC",
+            "name": "Supabase account"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "96333bfb-949f-4177-81de-c355fba75262",
+        "name": "Send Telegram Error Alert",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.3,
+        "position": [
+          448,
+          192
+        ],
+        "parameters": {
+          "resource": "message",
+          "operation": "sendMessage",
+          "chatId": "={{ $json.telegram_chat_id }}",
+          "text": "=🚨 *AestheticAIStudio Error*\\n*Workflow:* {{ $(\"Catch Workflow Error\").item.json.workflow?.name }}\\n*Node:* {{ $(\"Catch Workflow Error\").item.json.execution?.lastNodeExecuted }}\\n*Error:* {{ $(\"Catch Workflow Error\").item.json.execution?.error?.message }}"
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "lAQpa0eYF5vBe92Y",
+            "name": "Telegram account"
+          }
+        },
+        "onError": "continueRegularOutput",
+        "webhookId": "be78a8bd-0998-4efc-9882-c655dede02e9"
+      }
+    ],
+    "connections": {
+      "Catch Workflow Error": {
+        "main": [
+          [
+            {
+              "node": "Log Error to Supabase",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Load Telegram Target",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Load Telegram Target": {
+        "main": [
+          [
+            {
+              "node": "Send Telegram Error Alert",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "prasanth sai prasanth sai  (via MCP)",
+    "name": "Initial version",
+    "description": "Created with 4 nodes: Catch Workflow Error, Log Error to Supabase, Load Telegram Target, Send Telegram Error Alert",
+    "autosaved": false,
+    "createdAt": "2026-12-29T07:06:19.650Z",
+    "updatedAt": "2026-12-29T07:06:19.650Z"
+  }
+}
