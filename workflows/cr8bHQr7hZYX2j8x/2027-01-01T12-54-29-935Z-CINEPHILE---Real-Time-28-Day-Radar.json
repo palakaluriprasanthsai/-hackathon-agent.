@@ -1,0 +1,1093 @@
+{
+  "id": "cr8bHQr7hZYX2j8x",
+  "name": "CINEPHILE - Real-Time 28-Day Radar",
+  "active": true,
+  "activeVersionId": "bf8e95fb-fc2c-4f76-85ad-80438cd27127",
+  "createdAt": "2027-01-01T07:55:44.080Z",
+  "updatedAt": "2027-01-01T10:12:58.187Z",
+  "isArchived": false,
+  "versionId": "7b1c964d-6efe-46de-89e4-594ad4806d62",
+  "triggerCount": 2,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      },
+      "id": "0d96c13e-474e-4f82-af09-1b2fd969d439",
+      "name": "Schedule Every 3 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cinephile-radar",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "232a76ae-f398-4bfd-92b0-5a527be09a5d",
+      "name": "Dynamic Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        336
+      ],
+      "webhookId": "96cbdffc-9023-428c-a3b4-ed45ec9338ac"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json?.body || $input.first()?.json || {};\n\nconst pincode = String(input.pincode || '523001').trim();\nconst daysBack = Number(input.days_back ?? 14);\nconst daysAhead = Number(input.days_ahead ?? 14);\nconst region = String(input.region || 'IN').toUpperCase();\n\nconst now = new Date();\nconst fmt = (d) => d.toISOString().slice(0, 10);\n\nconst fromDate = new Date(now);\nfromDate.setDate(fromDate.getDate() - daysBack);\n\nconst toDate = new Date(now);\ntoDate.setDate(toDate.getDate() + daysAhead);\n\nreturn [{\n  json: {\n    pincode,\n    region,\n    date_from: fmt(fromDate),\n    date_to: fmt(toDate),\n    today: fmt(now),\n    is_valid_pin: /^[1-9][0-9]{5}$/.test(pincode),\n\n    // Replace these placeholders after importing, or send values in the webhook body.\n    tmdb_proxy_base: String(input.tmdb_proxy_base || 'https://tmdb-proxy.palakaluriprasanthsai.workers.dev').replace(/\\/+$/, ''),\n    tmdb_api_key: String(input.tmdb_api_key || 'REPLACE_WITH_TMDB_V3_API_KEY'),\n    supabase_url: String(input.supabase_url || 'https://REPLACE_WITH_PROJECT_REF.supabase.co').replace(/\\/+$/, ''),\n    supabase_service_key: String(input.supabase_service_key || 'REPLACE_WITH_SUPABASE_SERVICE_ROLE_KEY'),\n    telegram_chat_id: String(input.telegram_chat_id || 'REPLACE_WITH_TELEGRAM_CHAT_ID')\n  }\n}];"
+      },
+      "id": "ffb084b2-d4b2-472a-90d4-91d42802dad2",
+      "name": "Build 28-Day Window & Params",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.postalpincode.in/pincode/{{ $json.pincode }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "11989cfb-7781-412e-9e35-62db8720b6b8",
+      "name": "Resolve Real Indian PIN Code",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/discover/movie",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.tmdb_api_key }}"
+            },
+            {
+              "name": "region",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.region }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "primary_release_date.desc"
+            },
+            {
+              "name": "primary_release_date.gte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_from }}"
+            },
+            {
+              "name": "primary_release_date.lte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_to }}"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "3d23efd5-f306-42db-ad99-9c74c6851f84",
+      "name": "TMDB Discover Movies (28d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        224
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/discover/tv",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.tmdb_api_key }}"
+            },
+            {
+              "name": "sort_by",
+              "value": "first_air_date.desc"
+            },
+            {
+              "name": "first_air_date.gte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_from }}"
+            },
+            {
+              "name": "first_air_date.lte",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.date_to }}"
+            },
+            {
+              "name": "include_adult",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "069be59d-b711-4f9d-9232-ac20c83a44c7",
+      "name": "TMDB Discover Web Series (28d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        448
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "70c31ef6-cf19-417e-88dc-8cc40d71f381",
+      "name": "Merge Movie + TV Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        800,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sourceItems = $input.all();\nconst items = [];\n\nconst imgBase = 'https://image.tmdb.org/t/p/w500';\nconst backdropBase = 'https://image.tmdb.org/t/p/w1280';\n\nfor (const source of sourceItems) {\n  const results = Array.isArray(source.json?.results) ? source.json.results : [];\n\n  for (const record of results) {\n    // TMDB movie records use \"title\"; TV records use \"name\".\n    const isMovie = Boolean(record.title);\n    const isTv = Boolean(record.name);\n    if (!record.id || (!isMovie && !isTv)) continue;\n\n    const mediaType = isMovie ? 'movie' : 'tv';\n    const title = isMovie ? record.title : record.name;\n\n    items.push({\n      json: {\n        tmdb_id: record.id,\n        media_type: mediaType,\n        title,\n        release_date: isMovie\n          ? (record.release_date || null)\n          : (record.first_air_date || null),\n        original_language: record.original_language || 'unknown',\n        rating: Number(record.vote_average || 0),\n        overview: record.overview || '',\n        poster_url: record.poster_path ? `${imgBase}${record.poster_path}` : null,\n        backdrop_url: record.backdrop_path ? `${backdropBase}${record.backdrop_path}` : null,\n        source_name: 'TMDB',\n        source_url: `https://www.themoviedb.org/${mediaType}/${record.id}`,\n        verification_status: 'confirmed',\n        verified_at: new Date().toISOString()\n      }\n    });\n  }\n}\n\nconst seen = new Set();\nconst unique = [];\n\nfor (const item of items) {\n  const key = `${item.json.media_type}:${item.json.tmdb_id}`;\n  if (seen.has(key)) continue;\n  seen.add(key);\n  unique.push(item);\n}\n\nreturn unique.slice(0, 40);"
+      },
+      "id": "9773d9b1-1785-4725-b291-609e51acecb7",
+      "name": "Normalize & Deduplicate Releases",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        320
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/{{ $json.media_type }}/{{ $json.tmdb_id }}/watch/providers",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "=e4000632cf0c3ddea7658d6bd4e82853"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "d8912829-9158-41be-903c-cc9186bd56ee",
+      "name": "Fetch Real OTT Providers (IN)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1312,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const baseItems = $('Normalize & Deduplicate Releases').all();\nconst providerItems = $input.all();\n\nconst out = [];\n\nfor (let i = 0; i < baseItems.length; i++) {\n  const r = baseItems[i].json;\n  const providerResponse = providerItems[i]?.json || {};\n  const regionData = providerResponse.results?.IN || {};\n\n  const flatrate = (regionData.flatrate || []).map(p => p.provider_name);\n  const rent = (regionData.rent || []).map(p => p.provider_name);\n  const buy = (regionData.buy || []).map(p => p.provider_name);\n\n  out.push({\n    json: {\n      tmdb_id: r.tmdb_id,\n      media_type: r.media_type,\n      channel: flatrate.length > 0 ? 'ott' : 'theatrical',\n      title: r.title,\n      original_language: r.original_language,\n      release_date: r.release_date,\n      rating: r.rating,\n      overview: r.overview,\n      poster_url: r.poster_url,\n      backdrop_url: r.backdrop_url,\n      ott_platforms: flatrate,\n      rent_platforms: rent,\n      buy_platforms: buy,\n      watch_link: regionData.link || r.source_url,\n      source_name: r.source_name,\n      source_url: r.source_url,\n      verification_status: r.verification_status,\n      verified_at: r.verified_at\n    }\n  });\n}\n\nreturn out;"
+      },
+      "id": "96212610-9d59-4ca6-836f-ba8048f71600",
+      "name": "Attach Verified OTT Providers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build 28-Day Window & Params').first().json.supabase_url }}/rest/v1/releases?on_conflict=tmdb_id,media_type,release_date,channel",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Build 28-Day Window & Params').first().json.supabase_service_key }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Build 28-Day Window & Params').first().json.supabase_service_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { tmdb_id: $json.tmdb_id, media_type: $json.media_type, channel: $json.channel, title: $json.title, original_language: $json.original_language, release_date: $json.release_date, verification_status: $json.verification_status, source_name: $json.source_name, source_url: $json.source_url, verified_at: $json.verified_at } }}",
+        "options": {}
+      },
+      "id": "131f6c08-21ee-4365-b45f-9fd47c17129d",
+      "name": "Upsert Real Releases to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1824,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "ab894d1f-93c7-4b96-b50a-81d12fb095f5",
+      "name": "Wait for PIN + Supabase",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2080,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $('Attach Verified OTT Providers').all().map(item => item.json);\n\nconst pinItem = $('Resolve Real Indian PIN Code').first()?.json || {};\nconst pinPayload = Array.isArray(pinItem) ? pinItem : (Array.isArray(pinItem.body) ? pinItem.body : []);\nconst pinRecord = pinPayload[0];\nconst postOffice = pinRecord?.Status === 'Success' ? pinRecord.PostOffice?.[0] : null;\n\nconst locationText = postOffice\n  ? `${postOffice.Name}, ${postOffice.District}, ${postOffice.State} (${postOffice.Pincode})`\n  : 'PIN location unresolved';\n\nconst params = $('Build 28-Day Window & Params').first().json;\n\nconst top = rows.slice(0, 12).map(r => {\n  const platformText = r.ott_platforms?.length\n    ? `OTT: ${r.ott_platforms.join(', ')}`\n    : 'Theatrical / OTT not listed';\n\n  const dateText = r.release_date || 'Date TBA';\n  return `• *${r.title}* (${String(r.original_language || 'unknown').toUpperCase()} | ${dateText}) — ${platformText}`;\n}).join('\\n');\n\nconst message = [\n  '🎬 *CINEPHILE Real-Time Radar*',\n  `📍 ${locationText}`,\n  `🗓 ${params.date_from} → ${params.date_to}`,\n  '',\n  top || 'No titles were returned for this date window.',\n  '',\n  `Synced ${rows.length} TMDB titles.`\n].join('\\n');\n\nreturn [{\n  json: {\n    message,\n    count: rows.length,\n    location: locationText,\n    telegram_chat_id: params.telegram_chat_id\n  }\n}];"
+      },
+      "id": "1cd90727-de32-4c2a-b812-546c581aeb8f",
+      "name": "Format Telegram Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "disable_web_page_preview": true,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "f70e9dfe-ae40-451e-bbec-74d013e42dfa",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2592,
+        160
+      ],
+      "webhookId": "b25b9c5b-cb49-4326-b48a-1731fa2e2f4a",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.git",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -240
+      ],
+      "id": "e21d4e08-5672-41ec-b73d-cfb1c6541d6f",
+      "name": "Git"
+    }
+  ],
+  "connections": {
+    "Schedule Every 3 Hours": {
+      "main": [
+        [
+          {
+            "node": "Build 28-Day Window & Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dynamic Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build 28-Day Window & Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build 28-Day Window & Params": {
+      "main": [
+        [
+          {
+            "node": "Resolve Real Indian PIN Code",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TMDB Discover Movies (28d)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TMDB Discover Web Series (28d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMDB Discover Movies (28d)": {
+      "main": [
+        [
+          {
+            "node": "Merge Movie + TV Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMDB Discover Web Series (28d)": {
+      "main": [
+        [
+          {
+            "node": "Merge Movie + TV Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Movie + TV Results": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Releases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate Releases": {
+      "main": [
+        [
+          {
+            "node": "Fetch Real OTT Providers (IN)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Real OTT Providers (IN)": {
+      "main": [
+        [
+          {
+            "node": "Attach Verified OTT Providers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Verified OTT Providers": {
+      "main": [
+        [
+          {
+            "node": "Upsert Real Releases to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Real Releases to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Wait for PIN + Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Real Indian PIN Code": {
+      "main": [
+        [
+          {
+            "node": "Wait for PIN + Supabase",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Git",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for PIN + Supabase": {
+      "main": [
+        [
+          {
+            "node": "Format Telegram Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Telegram Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": {
+    "node:Schedule Every 3 Hours": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        "hours:3"
+      ]
+    }
+  },
+  "pinData": {
+    "TMDB Discover Movies (28d)": [
+      {
+        "json": {
+          "error": {
+            "message": "401 - \"{\\\"status_code\\\":7,\\\"status_message\\\":\\\"Invalid API key: You must be granted a valid key.\\\",\\\"success\\\":false}\\n\"",
+            "name": "AxiosError",
+            "stack": "AxiosError: Request failed with status code 401\n    at settle (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:2673:12)\n    at RedirectableRequest.handleResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:5160:9)\n    at RedirectableRequest.emit (node:events:526:24)\n    at RedirectableRequest._processResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:433:10)\n    at ClientRequest.RedirectableRequest._onNativeResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:109:12)\n    at ClientRequest.wrapper (node:events:639:12)\n    at ClientRequest.emit (node:events:514:20)\n    at HTTPParser.parserOnIncomingClient [as onIncoming] (node:internal/http/client:982:27)\n    at HTTPParser.parserOnHeadersComplete (node:internal/http/common:125:17)\n    at TLSSocket.socketOnData (node:internal/http/client:817:22)\n    at Axios.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:7293:43)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at requestWithResponseLimit (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:52:10)\n    at invokeWithChallengeAuth (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:30:10)\n    at invokeAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:10:10)\n    at sendLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:130:6)\n    at executeLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:58:10)\n    at Object.requestLegacy (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/outbound-http.ts:229:13)\n    at proxyRequestToAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:40:9)\n    at Object.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/factory.ts:165:11)",
+            "code": "ERR_BAD_REQUEST",
+            "status": 401
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ],
+    "TMDB Discover Web Series (28d)": [
+      {
+        "json": {
+          "error": {
+            "message": "401 - \"{\\\"status_code\\\":7,\\\"status_message\\\":\\\"Invalid API key: You must be granted a valid key.\\\",\\\"success\\\":false}\\n\"",
+            "name": "AxiosError",
+            "stack": "AxiosError: Request failed with status code 401\n    at settle (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:2673:12)\n    at RedirectableRequest.handleResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:5160:9)\n    at RedirectableRequest.emit (node:events:526:24)\n    at RedirectableRequest._processResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:433:10)\n    at ClientRequest.RedirectableRequest._onNativeResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:109:12)\n    at ClientRequest.wrapper (node:events:639:12)\n    at ClientRequest.emit (node:events:514:20)\n    at HTTPParser.parserOnIncomingClient [as onIncoming] (node:internal/http/client:982:27)\n    at HTTPParser.parserOnHeadersComplete (node:internal/http/common:125:17)\n    at TLSSocket.socketOnData (node:internal/http/client:817:22)\n    at Axios.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:7293:43)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at requestWithResponseLimit (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:52:10)\n    at invokeWithChallengeAuth (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:30:10)\n    at invokeAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:10:10)\n    at sendLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:130:6)\n    at executeLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:58:10)\n    at Object.requestLegacy (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/outbound-http.ts:229:13)\n    at proxyRequestToAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:40:9)\n    at Object.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/factory.ts:165:11)",
+            "code": "ERR_BAD_REQUEST",
+            "status": 401
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ],
+    "Merge Movie + TV Results": [
+      {
+        "json": {
+          "error": {
+            "message": "401 - \"{\\\"status_code\\\":7,\\\"status_message\\\":\\\"Invalid API key: You must be granted a valid key.\\\",\\\"success\\\":false}\\n\"",
+            "name": "AxiosError",
+            "stack": "AxiosError: Request failed with status code 401\n    at settle (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:2673:12)\n    at RedirectableRequest.handleResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:5160:9)\n    at RedirectableRequest.emit (node:events:526:24)\n    at RedirectableRequest._processResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:433:10)\n    at ClientRequest.RedirectableRequest._onNativeResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:109:12)\n    at ClientRequest.wrapper (node:events:639:12)\n    at ClientRequest.emit (node:events:514:20)\n    at HTTPParser.parserOnIncomingClient [as onIncoming] (node:internal/http/client:982:27)\n    at HTTPParser.parserOnHeadersComplete (node:internal/http/common:125:17)\n    at TLSSocket.socketOnData (node:internal/http/client:817:22)\n    at Axios.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:7293:43)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at requestWithResponseLimit (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:52:10)\n    at invokeWithChallengeAuth (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:30:10)\n    at invokeAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:10:10)\n    at sendLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:130:6)\n    at executeLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:58:10)\n    at Object.requestLegacy (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/outbound-http.ts:229:13)\n    at proxyRequestToAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:40:9)\n    at Object.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/factory.ts:165:11)",
+            "code": "ERR_BAD_REQUEST",
+            "status": 401
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "error": {
+            "message": "401 - \"{\\\"status_code\\\":7,\\\"status_message\\\":\\\"Invalid API key: You must be granted a valid key.\\\",\\\"success\\\":false}\\n\"",
+            "name": "AxiosError",
+            "stack": "AxiosError: Request failed with status code 401\n    at settle (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:2673:12)\n    at RedirectableRequest.handleResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:5160:9)\n    at RedirectableRequest.emit (node:events:526:24)\n    at RedirectableRequest._processResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:433:10)\n    at ClientRequest.RedirectableRequest._onNativeResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.2_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:109:12)\n    at ClientRequest.wrapper (node:events:639:12)\n    at ClientRequest.emit (node:events:514:20)\n    at HTTPParser.parserOnIncomingClient [as onIncoming] (node:internal/http/client:982:27)\n    at HTTPParser.parserOnHeadersComplete (node:internal/http/common:125:17)\n    at TLSSocket.socketOnData (node:internal/http/client:817:22)\n    at Axios.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.22.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:7293:43)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at requestWithResponseLimit (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:52:10)\n    at invokeWithChallengeAuth (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:30:10)\n    at invokeAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:10:10)\n    at sendLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:130:6)\n    at executeLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:58:10)\n    at Object.requestLegacy (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/outbound-http.ts:229:13)\n    at proxyRequestToAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:40:9)\n    at Object.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/factory.ts:165:11)",
+            "code": "ERR_BAD_REQUEST",
+            "status": 401
+          }
+        },
+        "pairedItem": {
+          "item": 0,
+          "input": 1
+        }
+      }
+    ]
+  },
+  "meta": null,
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "cr8bHQr7hZYX2j8x",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2027-01-01T07:55:44.082Z",
+      "updatedAt": "2027-01-01T07:55:44.082Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "bf8e95fb-fc2c-4f76-85ad-80438cd27127",
+    "workflowId": "cr8bHQr7hZYX2j8x",
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "hours",
+                "hoursInterval": 3
+              }
+            ]
+          }
+        },
+        "id": "0d96c13e-474e-4f82-af09-1b2fd969d439",
+        "name": "Schedule Every 3 Hours",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          96
+        ]
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "cinephile-radar",
+          "responseMode": "lastNode",
+          "options": {}
+        },
+        "id": "232a76ae-f398-4bfd-92b0-5a527be09a5d",
+        "name": "Dynamic Webhook Trigger",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          0,
+          336
+        ],
+        "webhookId": "96cbdffc-9023-428c-a3b4-ed45ec9338ac"
+      },
+      {
+        "parameters": {
+          "jsCode": "const input = $input.first()?.json?.body || $input.first()?.json || {};\n\nconst pincode = String(input.pincode || '523001').trim();\nconst daysBack = Number(input.days_back ?? 14);\nconst daysAhead = Number(input.days_ahead ?? 14);\nconst region = String(input.region || 'IN').toUpperCase();\n\nconst now = new Date();\nconst fmt = (d) => d.toISOString().slice(0, 10);\n\nconst fromDate = new Date(now);\nfromDate.setDate(fromDate.getDate() - daysBack);\n\nconst toDate = new Date(now);\ntoDate.setDate(toDate.getDate() + daysAhead);\n\nreturn [{\n  json: {\n    pincode,\n    region,\n    date_from: fmt(fromDate),\n    date_to: fmt(toDate),\n    today: fmt(now),\n    is_valid_pin: /^[1-9][0-9]{5}$/.test(pincode),\n\n    // Replace these placeholders after importing, or send values in the webhook body.\n    tmdb_proxy_base: String(input.tmdb_proxy_base || 'https://tmdb-proxy.palakaluriprasanthsai.workers.dev').replace(/\\/+$/, ''),\n    tmdb_api_key: String(input.tmdb_api_key || 'REPLACE_WITH_TMDB_V3_API_KEY'),\n    supabase_url: String(input.supabase_url || 'https://REPLACE_WITH_PROJECT_REF.supabase.co').replace(/\\/+$/, ''),\n    supabase_service_key: String(input.supabase_service_key || 'REPLACE_WITH_SUPABASE_SERVICE_ROLE_KEY'),\n    telegram_chat_id: String(input.telegram_chat_id || 'REPLACE_WITH_TELEGRAM_CHAT_ID')\n  }\n}];"
+        },
+        "id": "ffb084b2-d4b2-472a-90d4-91d42802dad2",
+        "name": "Build 28-Day Window & Params",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          288,
+          224
+        ]
+      },
+      {
+        "parameters": {
+          "url": "=https://api.postalpincode.in/pincode/{{ $json.pincode }}",
+          "options": {
+            "timeout": 10000
+          }
+        },
+        "id": "11989cfb-7781-412e-9e35-62db8720b6b8",
+        "name": "Resolve Real Indian PIN Code",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          544,
+          0
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/discover/movie",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "api_key",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.tmdb_api_key }}"
+              },
+              {
+                "name": "region",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.region }}"
+              },
+              {
+                "name": "sort_by",
+                "value": "primary_release_date.desc"
+              },
+              {
+                "name": "primary_release_date.gte",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.date_from }}"
+              },
+              {
+                "name": "primary_release_date.lte",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.date_to }}"
+              },
+              {
+                "name": "include_adult",
+                "value": "false"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "3d23efd5-f306-42db-ad99-9c74c6851f84",
+        "name": "TMDB Discover Movies (28d)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          544,
+          224
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/discover/tv",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "api_key",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.tmdb_api_key }}"
+              },
+              {
+                "name": "sort_by",
+                "value": "first_air_date.desc"
+              },
+              {
+                "name": "first_air_date.gte",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.date_from }}"
+              },
+              {
+                "name": "first_air_date.lte",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.date_to }}"
+              },
+              {
+                "name": "include_adult",
+                "value": "false"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "069be59d-b711-4f9d-9232-ac20c83a44c7",
+        "name": "TMDB Discover Web Series (28d)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          544,
+          448
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {},
+        "id": "70c31ef6-cf19-417e-88dc-8cc40d71f381",
+        "name": "Merge Movie + TV Results",
+        "type": "n8n-nodes-base.merge",
+        "typeVersion": 3.2,
+        "position": [
+          800,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const sourceItems = $input.all();\nconst items = [];\n\nconst imgBase = 'https://image.tmdb.org/t/p/w500';\nconst backdropBase = 'https://image.tmdb.org/t/p/w1280';\n\nfor (const source of sourceItems) {\n  const results = Array.isArray(source.json?.results) ? source.json.results : [];\n\n  for (const record of results) {\n    // TMDB movie records use \"title\"; TV records use \"name\".\n    const isMovie = Boolean(record.title);\n    const isTv = Boolean(record.name);\n    if (!record.id || (!isMovie && !isTv)) continue;\n\n    const mediaType = isMovie ? 'movie' : 'tv';\n    const title = isMovie ? record.title : record.name;\n\n    items.push({\n      json: {\n        tmdb_id: record.id,\n        media_type: mediaType,\n        title,\n        release_date: isMovie\n          ? (record.release_date || null)\n          : (record.first_air_date || null),\n        original_language: record.original_language || 'unknown',\n        rating: Number(record.vote_average || 0),\n        overview: record.overview || '',\n        poster_url: record.poster_path ? `${imgBase}${record.poster_path}` : null,\n        backdrop_url: record.backdrop_path ? `${backdropBase}${record.backdrop_path}` : null,\n        source_name: 'TMDB',\n        source_url: `https://www.themoviedb.org/${mediaType}/${record.id}`,\n        verification_status: 'confirmed',\n        verified_at: new Date().toISOString()\n      }\n    });\n  }\n}\n\nconst seen = new Set();\nconst unique = [];\n\nfor (const item of items) {\n  const key = `${item.json.media_type}:${item.json.tmdb_id}`;\n  if (seen.has(key)) continue;\n  seen.add(key);\n  unique.push(item);\n}\n\nreturn unique.slice(0, 40);"
+        },
+        "id": "9773d9b1-1785-4725-b291-609e51acecb7",
+        "name": "Normalize & Deduplicate Releases",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1056,
+          320
+        ],
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Build 28-Day Window & Params').first().json.tmdb_proxy_base }}/3/{{ $json.media_type }}/{{ $json.tmdb_id }}/watch/providers",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "api_key",
+                "value": "=e4000632cf0c3ddea7658d6bd4e82853"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 10000
+          }
+        },
+        "id": "d8912829-9158-41be-903c-cc9186bd56ee",
+        "name": "Fetch Real OTT Providers (IN)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1312,
+          320
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "jsCode": "const baseItems = $('Normalize & Deduplicate Releases').all();\nconst providerItems = $input.all();\n\nconst out = [];\n\nfor (let i = 0; i < baseItems.length; i++) {\n  const r = baseItems[i].json;\n  const providerResponse = providerItems[i]?.json || {};\n  const regionData = providerResponse.results?.IN || {};\n\n  const flatrate = (regionData.flatrate || []).map(p => p.provider_name);\n  const rent = (regionData.rent || []).map(p => p.provider_name);\n  const buy = (regionData.buy || []).map(p => p.provider_name);\n\n  out.push({\n    json: {\n      tmdb_id: r.tmdb_id,\n      media_type: r.media_type,\n      channel: flatrate.length > 0 ? 'ott' : 'theatrical',\n      title: r.title,\n      original_language: r.original_language,\n      release_date: r.release_date,\n      rating: r.rating,\n      overview: r.overview,\n      poster_url: r.poster_url,\n      backdrop_url: r.backdrop_url,\n      ott_platforms: flatrate,\n      rent_platforms: rent,\n      buy_platforms: buy,\n      watch_link: regionData.link || r.source_url,\n      source_name: r.source_name,\n      source_url: r.source_url,\n      verification_status: r.verification_status,\n      verified_at: r.verified_at\n    }\n  });\n}\n\nreturn out;"
+        },
+        "id": "96212610-9d59-4ca6-836f-ba8048f71600",
+        "name": "Attach Verified OTT Providers",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1568,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Build 28-Day Window & Params').first().json.supabase_url }}/rest/v1/releases?on_conflict=tmdb_id,media_type,release_date,channel",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "apikey",
+                "value": "={{ $('Build 28-Day Window & Params').first().json.supabase_service_key }}"
+              },
+              {
+                "name": "Authorization",
+                "value": "=Bearer {{ $('Build 28-Day Window & Params').first().json.supabase_service_key }}"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Prefer",
+                "value": "resolution=merge-duplicates,return=minimal"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { tmdb_id: $json.tmdb_id, media_type: $json.media_type, channel: $json.channel, title: $json.title, original_language: $json.original_language, release_date: $json.release_date, verification_status: $json.verification_status, source_name: $json.source_name, source_url: $json.source_url, verified_at: $json.verified_at } }}",
+          "options": {}
+        },
+        "id": "131f6c08-21ee-4365-b45f-9fd47c17129d",
+        "name": "Upsert Real Releases to Supabase",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1824,
+          320
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {},
+        "id": "ab894d1f-93c7-4b96-b50a-81d12fb095f5",
+        "name": "Wait for PIN + Supabase",
+        "type": "n8n-nodes-base.merge",
+        "typeVersion": 3.2,
+        "position": [
+          2080,
+          160
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const rows = $('Attach Verified OTT Providers').all().map(item => item.json);\n\nconst pinItem = $('Resolve Real Indian PIN Code').first()?.json || {};\nconst pinPayload = Array.isArray(pinItem) ? pinItem : (Array.isArray(pinItem.body) ? pinItem.body : []);\nconst pinRecord = pinPayload[0];\nconst postOffice = pinRecord?.Status === 'Success' ? pinRecord.PostOffice?.[0] : null;\n\nconst locationText = postOffice\n  ? `${postOffice.Name}, ${postOffice.District}, ${postOffice.State} (${postOffice.Pincode})`\n  : 'PIN location unresolved';\n\nconst params = $('Build 28-Day Window & Params').first().json;\n\nconst top = rows.slice(0, 12).map(r => {\n  const platformText = r.ott_platforms?.length\n    ? `OTT: ${r.ott_platforms.join(', ')}`\n    : 'Theatrical / OTT not listed';\n\n  const dateText = r.release_date || 'Date TBA';\n  return `• *${r.title}* (${String(r.original_language || 'unknown').toUpperCase()} | ${dateText}) — ${platformText}`;\n}).join('\\n');\n\nconst message = [\n  '🎬 *CINEPHILE Real-Time Radar*',\n  `📍 ${locationText}`,\n  `🗓 ${params.date_from} → ${params.date_to}`,\n  '',\n  top || 'No titles were returned for this date window.',\n  '',\n  `Synced ${rows.length} TMDB titles.`\n].join('\\n');\n\nreturn [{\n  json: {\n    message,\n    count: rows.length,\n    location: locationText,\n    telegram_chat_id: params.telegram_chat_id\n  }\n}];"
+        },
+        "id": "1cd90727-de32-4c2a-b812-546c581aeb8f",
+        "name": "Format Telegram Digest",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2336,
+          160
+        ]
+      },
+      {
+        "parameters": {
+          "chatId": "={{ $json.telegram_chat_id }}",
+          "text": "={{ $json.message }}",
+          "additionalFields": {
+            "disable_web_page_preview": true,
+            "parse_mode": "Markdown"
+          }
+        },
+        "id": "f70e9dfe-ae40-451e-bbec-74d013e42dfa",
+        "name": "Send Telegram Alert",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          2592,
+          160
+        ],
+        "webhookId": "b25b9c5b-cb49-4326-b48a-1731fa2e2f4a",
+        "credentials": {
+          "telegramApi": {
+            "id": "lAQpa0eYF5vBe92Y",
+            "name": "Telegram account"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Schedule Every 3 Hours": {
+        "main": [
+          [
+            {
+              "node": "Build 28-Day Window & Params",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Dynamic Webhook Trigger": {
+        "main": [
+          [
+            {
+              "node": "Build 28-Day Window & Params",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build 28-Day Window & Params": {
+        "main": [
+          [
+            {
+              "node": "Resolve Real Indian PIN Code",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "TMDB Discover Movies (28d)",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "TMDB Discover Web Series (28d)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "TMDB Discover Movies (28d)": {
+        "main": [
+          [
+            {
+              "node": "Merge Movie + TV Results",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "TMDB Discover Web Series (28d)": {
+        "main": [
+          [
+            {
+              "node": "Merge Movie + TV Results",
+              "type": "main",
+              "index": 1
+            }
+          ]
+        ]
+      },
+      "Merge Movie + TV Results": {
+        "main": [
+          [
+            {
+              "node": "Normalize & Deduplicate Releases",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize & Deduplicate Releases": {
+        "main": [
+          [
+            {
+              "node": "Fetch Real OTT Providers (IN)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Real OTT Providers (IN)": {
+        "main": [
+          [
+            {
+              "node": "Attach Verified OTT Providers",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Attach Verified OTT Providers": {
+        "main": [
+          [
+            {
+              "node": "Upsert Real Releases to Supabase",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upsert Real Releases to Supabase": {
+        "main": [
+          [
+            {
+              "node": "Wait for PIN + Supabase",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Resolve Real Indian PIN Code": {
+        "main": [
+          [
+            {
+              "node": "Wait for PIN + Supabase",
+              "type": "main",
+              "index": 1
+            }
+          ]
+        ]
+      },
+      "Wait for PIN + Supabase": {
+        "main": [
+          [
+            {
+              "node": "Format Telegram Digest",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Telegram Digest": {
+        "main": [
+          [
+            {
+              "node": "Send Telegram Alert",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "prasanth sai prasanth sai ",
+    "name": "Version bf8e95fb",
+    "description": "",
+    "autosaved": true,
+    "createdAt": "2027-01-01T07:58:57.356Z",
+    "updatedAt": "2027-01-01T10:11:43.000Z"
+  }
+}
