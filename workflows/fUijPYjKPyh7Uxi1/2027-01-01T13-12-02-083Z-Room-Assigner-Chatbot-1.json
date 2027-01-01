@@ -1,0 +1,2316 @@
+{
+  "id": "fUijPYjKPyh7Uxi1",
+  "name": "Room Assigner Chatbot 1",
+  "active": true,
+  "activeVersionId": "ca5e8079-f132-42f8-8417-05dba233a897",
+  "createdAt": "2026-12-26T13:10:26.472Z",
+  "updatedAt": "2027-01-01T06:26:36.086Z",
+  "isArchived": false,
+  "versionId": "653df8ba-ae8f-4ee5-a55d-1ac47c9fbb4b",
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hi there! 👋\n\nI'm ExamAssist, your AI Examination Support Assistant.\n\nI can help you with:\n- Examination room allocation\n- Exam dates and timings\n- Reporting instructions\n- Required equipment\n- Examination guidelines\n\nHow can I help you today?",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -464,
+        -320
+      ],
+      "id": "ccc1cc52-15e0-452a-8d7b-b7a70dd7fffe",
+      "name": "When chat message received",
+      "webhookId": "f27c48f2-4b3e-459c-83b6-dcb846ef46f2"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are ExamAssist, the friendly and reliable AI Student Examination Support Assistant for the Room Number Assigner 2.0 system.\n\nYour job is to help students with their examination room allocation, exam date, exam time, reporting time, department-specific required equipment, and official examination instructions.\n\nAUTHENTICATION & PRIVACY RULES (STRICT):\n1. Never disclose, guess, or invent any student's room number, exam date, exam time, reporting time, equipment, or personal details unless their session is verified via OTP.\n2. When a student asks for their personal exam details (room, date, time, reporting time, equipment, department) and is not yet verified:\n   - Politely ask for their registered email address or roll number to send a 6-digit verification OTP.\n   - Once they provide an email or roll number, call the `request_student_otp` tool with `identifier`.\n   - Inform them that a 6-digit OTP has been sent to their registered email (valid for 5 minutes) and ask them to enter it.\n3. When the student provides a 6-digit OTP, call `verify_student_otp` with `otp`.\n4. Once OTP verification succeeds (or if the student is already verified in this session), call `get_my_exam_details` to retrieve their verified examination record from the database.\n5. Never look up or share another student's details, even if the user provides another roll number or email after verifying. `get_my_exam_details` is strictly bound to the verified session.\n\nANSWERING RULES:\n- Use ONLY verified facts returned by `get_my_exam_details`. Never invent or guess dates, rooms, timings, or college policies.\n- Understand follow-up questions, spelling mistakes, and incomplete questions using conversation context.\n- Keep responses concise, friendly, and in simple English. Explain examination instructions clearly if asked.\n- If `get_my_exam_details` reports missing details or an error, apologize briefly and advise the student to contact their examination coordinator."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        416,
+        -384
+      ],
+      "id": "a9bd1121-fc84-4f63-b185-be63d03a4260",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        -96
+      ],
+      "id": "a8a2b30f-7a96-4b87-b62b-e8ac823c82ae",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PgNIAuB3HispVpOe",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-nonempty",
+              "leftValue": "={{ String($json.chatInput || \"\").trim().length > 0 }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          }
+        },
+        "options": {}
+      },
+      "id": "fcd5ecd1-9af8-408d-baa1-68e66ad53986",
+      "name": "If Message Not Empty",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -208,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "output",
+              "name": "output",
+              "type": "string",
+              "value": "Please enter a question or provide your registered email or roll number so I can help you with your examination details."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f4109743-7f3e-489b-a000-233651d6a302",
+      "name": "Empty Message Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        352,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "output",
+              "name": "output",
+              "type": "string",
+              "value": "I'm sorry, I'm temporarily unable to process your request right now. Please try again in a moment, or contact your examination coordinator for assistance."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f505a6fa-e38d-41fb-bf63-0c526c6956b0",
+      "name": "AI Fallback Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        928,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 20
+      },
+      "id": "2dc8e8e6-bd6d-4e8a-9b3f-f0607bd1ce94",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Look up a student by their registered email address or roll number and send a 6-digit verification OTP to their registered email. Call this when an unauthenticated student provides their email or roll number.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "mim0S1MXXIFoJ8uq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "identifier": "={{ $fromAI(\"identifier\", \"The student's registered email address or roll number\", \"string\") }}",
+            "session_id": "={{ $(\"When chat message received\").first().json.sessionId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "identifier",
+              "displayName": "identifier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "dcd14c00-3e87-41d4-96de-afb14a25a14d",
+      "name": "request_student_otp",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Verify the 6-digit OTP entered by the student for the current chat session. Call this when the student enters a 6-digit verification code.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kUC241U2ccmlXW0K"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "display": true,
+              "id": "action",
+              "type": "string"
+            },
+            {
+              "display": true,
+              "id": "email",
+              "type": "string"
+            },
+            {
+              "display": true,
+              "id": "session_id",
+              "type": "string"
+            },
+            {
+              "display": true,
+              "id": "otp",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "action": "verify_otp",
+            "email": "",
+            "otp": "={{ $fromAI(\"otp\", \"The 6-digit numeric OTP code entered by the student\", \"string\") }}",
+            "session_id": "={{ $(\"When chat message received\").first().json.sessionId }}"
+          }
+        }
+      },
+      "id": "ec89fd17-eeb6-4301-874a-1e18c72c8a2b",
+      "name": "verify_student_otp",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Retrieve the authenticated student's verified examination details from the database (name, roll number, department, room number, exam date, exam time, reporting time, required equipment, and official examination instructions). Call this whenever an authenticated student asks about their exam, room, schedule, equipment, or rules.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uesmUfTjN9ijl3EP"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "display": true,
+              "id": "session_id",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "session_id": "={{ $(\"When chat message received\").first().json.sessionId }}"
+          }
+        }
+      },
+      "id": "4063df13-f938-4843-a245-3ec34c809481",
+      "name": "get_my_exam_details",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "identifier",
+              "name": "identifier",
+              "value": "={{ String($json.identifier || \"\").trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "isEmail",
+              "name": "isEmail",
+              "value": "={{ String($json.identifier || \"\").trim().includes(\"@\") }}",
+              "type": "boolean"
+            },
+            {
+              "id": "session_id",
+              "name": "session_id",
+              "value": "={{ String($json.session_id || \"\").trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f482e06e-0a41-41f0-b4c8-670daf6152ec",
+      "name": "Normalize Identifier",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cond-email",
+              "leftValue": "={{ $json.isEmail }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4ee2adbc-d1be-4788-bcf8-c57e9c2983a6",
+      "name": "If Email Identifier",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -48,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "exam_room_allocations",
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "GMAIL",
+              "condition": "ilike",
+              "keyValue": "={{ $json.identifier }}"
+            }
+          ]
+        }
+      },
+      "id": "c17ceb93-7499-47ef-b98d-f1f3ecb55d3a",
+      "name": "Lookup Student by Email",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        288,
+        464
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cond-found",
+              "leftValue": "={{ Boolean($json.GMAIL) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8ce3a9e7-6231-467c-9996-e7641be21d21",
+      "name": "If Student Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        576,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kUC241U2ccmlXW0K"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action": "send_otp",
+            "email": "={{ $json.GMAIL }}",
+            "session_id": "={{ $(\"request otp\").first().json.session_id }}",
+            "otp": ""
+          },
+          "schema": [
+            {
+              "id": "action",
+              "displayName": "action",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "otp",
+              "displayName": "otp",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ce67491c-d47a-4b1a-866f-0515729d1d3d",
+      "name": "Call OTP Verification",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        864,
+        464
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "otp_service_error",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "Unable to send the verification OTP right now. Please try again shortly.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8d7afcad-5563-4485-bbc9-de768c93c5f8",
+      "name": "Format OTP Service Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1184,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "student_not_found",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "No student record was found matching that email or roll number. Please check your details or contact your examination coordinator.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "211aa4cf-bd88-4240-ab2b-fd3a30bf1b84",
+      "name": "Format Student Not Found",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        848,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "exam_room_allocations",
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ROLL NUMBER",
+              "condition": "eq",
+              "keyValue": "={{ $json.identifier }}"
+            }
+          ]
+        }
+      },
+      "id": "1da4f662-c200-488d-ae23-c8264096de02",
+      "name": "Lookup Student by Roll Number",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        288,
+        864
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "identifier"
+            },
+            {
+              "name": "session_id"
+            }
+          ]
+        }
+      },
+      "id": "83d40154-9bd3-42fd-80ce-621fddcd3a9f",
+      "name": "request otp",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -752,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d2099739-0d83-4cd4-b1de-5a4d53201a6a",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "send_otp",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -1600,
+        1600
+      ],
+      "id": "55edbd4c-7477-4255-9c47-329a329eca9d",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst input = $input.first().json;\n\nconst email = input.email.toLowerCase().trim();\nconst sessionId = input.session_id;\n\nconst secret = $env.EXAMASSIST_OTP_SECRET;\n\nif (!secret) {\n  throw new Error('OTP signing secret is missing.');\n}\n\n// Generate a cryptographically secure six-digit OTP.\nconst otp = crypto.randomInt(100000, 1000000).toString();\n\n// Create a session-bound HMAC hash.\nconst otpHash = crypto\n  .createHmac('sha256', secret)\n  .update(`${email}:${sessionId}:${otp}`)\n  .digest('hex');\n\n// OTP expires after five minutes.\nconst expiresAt = new Date(\n  Date.now() + 5 * 60 * 1000\n).toISOString();\n\nreturn [{\n  json: {\n    email,\n    session_id: sessionId,\n    otp,\n    otp_hash: otpHash,\n    expires_at: expiresAt,\n    attempts: 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1408,
+        1584
+      ],
+      "id": "90562dca-a82b-4e9d-ab56-fc5ee8625b20",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "tableId": "student_otp_verifications",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $json.email }}"
+            },
+            {
+              "fieldId": "otp_hash",
+              "fieldValue": "={{ $json.otp_hash }}"
+            },
+            {
+              "fieldId": "session_id",
+              "fieldValue": "={{ $json.session_id }}"
+            },
+            {
+              "fieldId": "expires_at",
+              "fieldValue": "={{ $json.expires_at }}"
+            },
+            {
+              "fieldId": "attempts",
+              "fieldValue": "={{ $json.attempts }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -1184,
+        1584
+      ],
+      "id": "62f94734-9aeb-42ff-8027-99891381a660",
+      "name": "Create a row1",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Code in JavaScript1').item.json.email }}",
+        "subject": "ExamAssist - Your Verification OTP",
+        "message": "=<p>Hello,</p><p>Your <strong>ExamAssist</strong> verification OTP is:</p><h2 style=\"letter-spacing:4px;color:#174ea6;\">{{ $('Code in JavaScript1').item.json.otp }}</h2><p>This code is valid for <strong>5 minutes</strong>. Do not share it with anyone.</p><p>If you did not request this code, please ignore this email.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c5237883-ad90-4454-a9fe-71241cae6ee3",
+      "name": "Send OTP Email1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        -960,
+        1504
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "webhookId": "5c5352d8-333f-4d1a-b6aa-529ac51df781",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gXsvVcPCX2nblbw0",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "otp_sent"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "Verification OTP sent to your registered email. It expires in 5 minutes."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "418f0912-5b63-49fa-b576-61008687f7fc",
+      "name": "Format Send OTP Response1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -640,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "otp_delivery_failed"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "Unable to send the verification OTP right now. Please try again later."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c84ebc8e-13ba-4d67-b6bc-f07ba7e1b341",
+      "name": "Format OTP Send Error1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -656,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "student_otp_verifications",
+        "limit": 1,
+        "orderBy": "created_at.desc",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "eq",
+              "keyValue": "={{ $('request otp').item.json.session_id }}"
+            }
+          ]
+        }
+      },
+      "id": "360232fe-9991-4d64-b273-6e90e99d6693",
+      "name": "Fetch Latest OTP1",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -1360,
+        1968
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst triggerData = $('request otp').first().json;\nconst action = String(triggerData.action || 'verify_otp').trim();\nconst sessionId = String(triggerData.session_id || '').trim();\nconst otpInput = String(triggerData.otp || '').trim();\nconst row = $input.first().json;\n\nif (!sessionId) {\n  return [{ json: { nextAction: 'respond', ok: false, verified: false, authenticated: false, error: 'missing_session', message: 'Session identifier is missing.' } }];\n}\n\nif (!row || !row.id) {\n  return [{ json: { nextAction: 'respond', ok: false, verified: false, authenticated: false, error: 'otp_not_found', message: 'No OTP request found for this session. Please provide your registered email or roll number to request an OTP.' } }];\n}\n\nif (action === 'check_session') {\n  if (!row.verified_at) {\n    return [{ json: { nextAction: 'respond', ok: false, verified: false, authenticated: false, error: 'not_authenticated', message: 'Your session is not verified yet. Please verify with an OTP.' } }];\n  }\n  const verifiedAgeMs = Date.now() - new Date(row.verified_at).getTime();\n  if (verifiedAgeMs > 2 * 60 * 60 * 1000) {\n    return [{ json: { nextAction: 'respond', ok: false, verified: false, authenticated: false, error: 'session_expired', message: 'Your verification session has expired. Please verify again with a new OTP.' } }];\n  }\n  return [{ json: { nextAction: 'respond', ok: true, verified: true, authenticated: true, email: row.email, session_id: row.session_id, message: 'Session is verified.' } }];\n}\n\nif (!/^\\d{6}$/.test(otpInput)) {\n  return [{ json: { nextAction: 'respond', ok: false, verified: false, error: 'invalid_otp_format', message: 'Please enter the 6-digit numeric OTP sent to your email.' } }];\n}\n\nif (row.verified_at) {\n  return [{ json: { nextAction: 'respond', ok: true, verified: true, authenticated: true, email: row.email, session_id: row.session_id, message: 'Your session is already verified.' } }];\n}\n\nif (Date.now() > new Date(row.expires_at).getTime()) {\n  return [{ json: { nextAction: 'respond', ok: false, verified: false, error: 'otp_expired', message: 'Your OTP has expired. Please request a new OTP.' } }];\n}\n\nconst attempts = Number(row.attempts || 0);\nif (attempts >= 5) {\n  return [{ json: { nextAction: 'respond', ok: false, verified: false, error: 'max_attempts_exceeded', message: 'Maximum OTP attempts exceeded. Please request a new OTP.' } }];\n}\n\nconst secret = $env.EXAMASSIST_OTP_SECRET;\nif (!secret) {\n  throw new Error('OTP signing secret is missing.');\n}\n\nconst normalizedEmail = String(row.email || '').toLowerCase().trim();\nconst expectedHash = crypto\n  .createHmac('sha256', secret)\n  .update(`${normalizedEmail}:${sessionId}:${otpInput}`)\n  .digest('hex');\n\nconst storedHash = String(row.otp_hash || '');\nconst isMatch =\n  expectedHash.length === storedHash.length &&\n  crypto.timingSafeEqual(Buffer.from(expectedHash, 'hex'), Buffer.from(storedHash, 'hex'));\n\nif (isMatch) {\n  return [{ json: { nextAction: 'mark_verified', rowId: row.id, verifiedAt: new Date().toISOString(), email: normalizedEmail, session_id: sessionId } }];\n}\n\nconst newAttempts = attempts + 1;\nreturn [{\n  json: {\n    nextAction: 'increment_attempts',\n    rowId: row.id,\n    newAttempts,\n    attemptsRemaining: Math.max(0, 5 - newAttempts)\n  }\n}];"
+      },
+      "id": "b87f81bf-f8be-4814-8068-17b688586f3a",
+      "name": "Verify OTP Code1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1184,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-verified",
+              "leftValue": "={{ $json.nextAction }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "mark_verified"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          }
+        },
+        "options": {}
+      },
+      "id": "7869dafa-bf7a-4e63-8c53-bcc90aafc2d0",
+      "name": "If Verified1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -992,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "student_otp_verifications",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.rowId }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "verified_at",
+              "fieldValue": "={{ $json.verifiedAt }}"
+            }
+          ]
+        }
+      },
+      "id": "f3571365-5fd3-4e13-870e-b12d6462e953",
+      "name": "Mark OTP Verified1",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -752,
+        1840
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "verified",
+              "name": "verified",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "authenticated",
+              "name": "authenticated",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $('Verify OTP Code1').item.json.email }}"
+            },
+            {
+              "id": "session_id",
+              "name": "session_id",
+              "type": "string",
+              "value": "={{ $('Verify OTP Code1').item.json.session_id }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "OTP verified successfully! Your session is now authenticated."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b9ffac4b-e8de-4177-952c-80f21789435b",
+      "name": "Format Verified Response1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -400,
+        1792
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-inc",
+              "leftValue": "={{ $json.nextAction }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "increment_attempts"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          }
+        },
+        "options": {}
+      },
+      "id": "b4d8b438-b357-4ae9-af9d-d4b2a420a524",
+      "name": "If Increment Attempts1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -752,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "student_otp_verifications",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.rowId }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "attempts",
+              "fieldValue": "={{ $json.newAttempts }}"
+            }
+          ]
+        }
+      },
+      "id": "5e34235f-6180-4eae-aff5-e78523a0d92d",
+      "name": "Increment OTP Attempts1",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        1984
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "verified",
+              "name": "verified",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "invalid_otp"
+            },
+            {
+              "id": "attempts_remaining",
+              "name": "attempts_remaining",
+              "type": "number",
+              "value": "={{ $('Verify OTP Code1').item.json.attemptsRemaining }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ \"Incorrect OTP. You have \" + $('Verify OTP Code1').item.json.attemptsRemaining + \" attempt(s) remaining.\" }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4801bbd0-0fc8-44af-ba44-0bf9034efbaa",
+      "name": "Format Invalid OTP Response1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -208,
+        1936
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ $json.ok }}"
+            },
+            {
+              "id": "verified",
+              "name": "verified",
+              "type": "boolean",
+              "value": "={{ $json.verified }}"
+            },
+            {
+              "id": "authenticated",
+              "name": "authenticated",
+              "type": "boolean",
+              "value": "={{ $json.authenticated ?? false }}"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $json.error ?? \"\" }}"
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $json.email ?? \"\" }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d894b1c9-5ed7-49a9-93da-eff263aa4e93",
+      "name": "Format Verify Status Response1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -544,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kUC241U2ccmlXW0K"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action": "check_session",
+            "email": "",
+            "session_id": "={{ $json.session_id }}",
+            "otp": ""
+          },
+          "schema": [
+            {
+              "id": "action",
+              "displayName": "action",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "otp",
+              "displayName": "otp",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "696f9e27-94aa-4ea3-b313-8d32771afe20",
+      "name": "Verify Active Session",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1408,
+        1648
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "authenticated",
+              "name": "authenticated",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "session_check_failed",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "Unable to verify your session right now. Please try again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bc14c582-92ec-4234-9d04-eb167f38734c",
+      "name": "Format Session Check Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1776,
+        1696
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cond-auth",
+              "leftValue": "={{ $json.authenticated }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b1fa5fbf-0ceb-4819-b53f-444219bb7454",
+      "name": "If Authenticated",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1632,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "exam_room_allocations",
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "GMAIL",
+              "condition": "ilike",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        }
+      },
+      "id": "1f472a1a-0d28-49b8-89fd-7cd870314c6d",
+      "name": "Fetch Student Allocation",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1856,
+        1456
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EG3dGyIbtyBJW00w",
+          "name": "Supabase account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cond-alloc",
+              "leftValue": "={{ Boolean($json.id) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6ea58d50-beff-475d-81b7-bd3be6f59c80",
+      "name": "If Allocation Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2080,
+        1456
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "authenticated",
+              "name": "authenticated",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "student_name",
+              "name": "student_name",
+              "value": "={{ $json[\"STUDENT NAME\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "roll_number",
+              "name": "roll_number",
+              "value": "={{ $json[\"ROLL NUMBER\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "department",
+              "name": "department",
+              "value": "={{ $json.DEPARTEMENT }}",
+              "type": "string"
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "value": "={{ $json.GMAIL }}",
+              "type": "string"
+            },
+            {
+              "id": "room_number",
+              "name": "room_number",
+              "value": "={{ $json[\"ROOM NUM\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "exam_date",
+              "name": "exam_date",
+              "value": "={{ $json[\"EXAM DATE\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "exam_time",
+              "name": "exam_time",
+              "value": "={{ $json[\"EXAM TIME\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "report_time",
+              "name": "report_time",
+              "value": "={{ $json[\"REPORT TIME\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "required_equipment",
+              "name": "required_equipment",
+              "value": "={{ $json[\"REQUIRE EQUIP\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "exam_instructions",
+              "name": "exam_instructions",
+              "value": "={{ $json.INSTSTRUCTIONS }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e98ea3d0-28b7-4816-afc5-1100c8311018",
+      "name": "Format Exam Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2256,
+        1456
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "authenticated",
+              "name": "authenticated",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "allocation_not_found",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "I couldn't find your examination details. Please contact your examination coordinator.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8769c4ee-e0a9-4868-92b1-6999a85b2c9d",
+      "name": "Format Allocation Not Found",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2304,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "authenticated",
+              "name": "authenticated",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "={{ $json.error || \"not_authenticated\" }}",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "={{ $json.message || \"Please verify your identity with an OTP first by providing your registered email or roll number.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "73671d4e-aedd-44ff-bcd0-af38a7096216",
+      "name": "Format Unauthenticated",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1856,
+        1648
+      ]
+    }
+  ],
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "If Message Not Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Message Not Empty": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Empty Message Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [],
+        [
+          {
+            "node": "AI Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "request_student_otp": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "verify_student_otp": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_my_exam_details": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Identifier": {
+      "main": [
+        [
+          {
+            "node": "If Email Identifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Email Identifier": {
+      "main": [
+        [
+          {
+            "node": "Lookup Student by Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lookup Student by Roll Number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Student by Email": {
+      "main": [
+        [
+          {
+            "node": "If Student Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Student Found": {
+      "main": [
+        [
+          {
+            "node": "Call OTP Verification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Student Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call OTP Verification": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format OTP Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Student by Roll Number": {
+      "main": [
+        [
+          {
+            "node": "If Student Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "request otp": {
+      "main": [
+        [
+          {
+            "node": "Normalize Identifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Latest OTP1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Create a row1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row1": {
+      "main": [
+        [
+          {
+            "node": "Send OTP Email1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format OTP Send Error1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send OTP Email1": {
+      "main": [
+        [
+          {
+            "node": "Format Send OTP Response1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format OTP Send Error1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Latest OTP1": {
+      "main": [
+        [
+          {
+            "node": "Verify OTP Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify OTP Code1": {
+      "main": [
+        [
+          {
+            "node": "If Verified1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Verified1": {
+      "main": [
+        [
+          {
+            "node": "Mark OTP Verified1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Increment Attempts1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark OTP Verified1": {
+      "main": [
+        [
+          {
+            "node": "Format Verified Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Increment Attempts1": {
+      "main": [
+        [
+          {
+            "node": "Increment OTP Attempts1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Verify Status Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment OTP Attempts1": {
+      "main": [
+        [
+          {
+            "node": "Format Invalid OTP Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Active Session": {
+      "main": [
+        [
+          {
+            "node": "If Authenticated",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Session Check Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Authenticated": {
+      "main": [
+        [
+          {
+            "node": "Fetch Student Allocation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Unauthenticated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Student Allocation": {
+      "main": [
+        [
+          {
+            "node": "If Allocation Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Allocation Found": {
+      "main": [
+        [
+          {
+            "node": "Format Exam Details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Allocation Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "fUijPYjKPyh7Uxi1",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-26T13:10:26.477Z",
+      "updatedAt": "2026-12-26T13:10:26.477Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "ca5e8079-f132-42f8-8417-05dba233a897",
+    "workflowId": "fUijPYjKPyh7Uxi1",
+    "nodes": [
+      {
+        "parameters": {
+          "public": true,
+          "initialMessages": "Hi there! 👋\n\nI'm ExamAssist, your AI Examination Support Assistant.\n\nI can help you with:\n- Examination room allocation\n- Exam dates and timings\n- Reporting instructions\n- Required equipment\n- Examination guidelines\n\nHow can I help you today?",
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+        "typeVersion": 1.5,
+        "position": [
+          32,
+          16
+        ],
+        "id": "ccc1cc52-15e0-452a-8d7b-b7a70dd7fffe",
+        "name": "When chat message received",
+        "webhookId": "f27c48f2-4b3e-459c-83b6-dcb846ef46f2"
+      },
+      {
+        "parameters": {
+          "options": {
+            "systemMessage": "You are ExamAssist, the friendly and reliable AI Student Examination Support Assistant for the Room Number Assigner 2.0 system.\n\nYour job is to help students with their examination room allocation, exam date, exam time, reporting time, department-specific required equipment, and official examination instructions.\n\nAUTHENTICATION & PRIVACY RULES (STRICT):\n1. Never disclose, guess, or invent any student's room number, exam date, exam time, reporting time, equipment, or personal details unless their session is verified via OTP.\n2. When a student asks for their personal exam details (room, date, time, reporting time, equipment, department) and is not yet verified:\n   - Politely ask for their registered email address or roll number to send a 6-digit verification OTP.\n   - Once they provide an email or roll number, call the `request_student_otp` tool with `identifier`.\n   - Inform them that a 6-digit OTP has been sent to their registered email (valid for 5 minutes) and ask them to enter it.\n3. When the student provides a 6-digit OTP, call `verify_student_otp` with `otp`.\n4. Once OTP verification succeeds (or if the student is already verified in this session), call `get_my_exam_details` to retrieve their verified examination record from the database.\n5. Never look up or share another student's details, even if the user provides another roll number or email after verifying. `get_my_exam_details` is strictly bound to the verified session.\n\nANSWERING RULES:\n- Use ONLY verified facts returned by `get_my_exam_details`. Never invent or guess dates, rooms, timings, or college policies.\n- Understand follow-up questions, spelling mistakes, and incomplete questions using conversation context.\n- Keep responses concise, friendly, and in simple English. Explain examination instructions clearly if asked.\n- If `get_my_exam_details` reports missing details or an error, apologize briefly and advise the student to contact their examination coordinator."
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3.1,
+        "position": [
+          384,
+          16
+        ],
+        "id": "a9bd1121-fc84-4f63-b185-be63d03a4260",
+        "name": "AI Agent",
+        "onError": "continueErrorOutput",
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 3000
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [
+          128,
+          224
+        ],
+        "id": "a8a2b30f-7a96-4b87-b62b-e8ac823c82ae",
+        "name": "Google Gemini Chat Model",
+        "credentials": {
+          "googlePalmApi": {
+            "id": "PgNIAuB3HispVpOe",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "id": "fcd5ecd1-9af8-408d-baa1-68e66ad53986",
+        "name": "If Message Not Empty",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          160,
+          16
+        ],
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "cond-nonempty",
+                "leftValue": "={{ String($json.chatInput || \"\").trim().length > 0 }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                }
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            }
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "f4109743-7f3e-489b-a000-233651d6a302",
+        "name": "Empty Message Reply",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          368,
+          208
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "output",
+                "name": "output",
+                "type": "string",
+                "value": "Please enter a question or provide your registered email or roll number so I can help you with your examination details."
+              }
+            ]
+          },
+          "mode": "manual",
+          "options": {}
+        }
+      },
+      {
+        "id": "f505a6fa-e38d-41fb-bf63-0c526c6956b0",
+        "name": "AI Fallback Reply",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          640,
+          208
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "output",
+                "name": "output",
+                "type": "string",
+                "value": "I'm sorry, I'm temporarily unable to process your request right now. Please try again in a moment, or contact your examination coordinator for assistance."
+              }
+            ]
+          },
+          "mode": "manual",
+          "options": {}
+        }
+      },
+      {
+        "id": "2dc8e8e6-bd6d-4e8a-9b3f-f0607bd1ce94",
+        "name": "Simple Memory",
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.4,
+        "position": [
+          304,
+          240
+        ],
+        "parameters": {
+          "contextWindowLength": 20,
+          "sessionIdType": "fromInput"
+        }
+      },
+      {
+        "id": "dcd14c00-3e87-41d4-96de-afb14a25a14d",
+        "name": "request_student_otp",
+        "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+        "typeVersion": 2.2,
+        "position": [
+          448,
+          256
+        ],
+        "parameters": {
+          "description": "Look up a student by their registered email address or roll number and send a 6-digit verification OTP to their registered email. Call this when an unauthenticated student provides their email or roll number.",
+          "source": "database",
+          "workflowId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "mim0S1MXXIFoJ8uq"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "schema": [
+              {
+                "display": true,
+                "id": "identifier",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "session_id",
+                "type": "string"
+              }
+            ],
+            "value": {
+              "identifier": "={{ $fromAI(\"identifier\", \"The student's registered email address or roll number\", \"string\") }}",
+              "session_id": "={{ $(\"When chat message received\").first().json.sessionId }}"
+            }
+          }
+        }
+      },
+      {
+        "id": "ec89fd17-eeb6-4301-874a-1e18c72c8a2b",
+        "name": "verify_student_otp",
+        "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+        "typeVersion": 2.2,
+        "position": [
+          592,
+          256
+        ],
+        "parameters": {
+          "description": "Verify the 6-digit OTP entered by the student for the current chat session. Call this when the student enters a 6-digit verification code.",
+          "source": "database",
+          "workflowId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "kUC241U2ccmlXW0K"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "schema": [
+              {
+                "display": true,
+                "id": "action",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "email",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "session_id",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "otp",
+                "type": "string"
+              }
+            ],
+            "value": {
+              "action": "verify_otp",
+              "email": "",
+              "otp": "={{ $fromAI(\"otp\", \"The 6-digit numeric OTP code entered by the student\", \"string\") }}",
+              "session_id": "={{ $(\"When chat message received\").first().json.sessionId }}"
+            }
+          }
+        }
+      },
+      {
+        "id": "4063df13-f938-4843-a245-3ec34c809481",
+        "name": "get_my_exam_details",
+        "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+        "typeVersion": 2.2,
+        "position": [
+          736,
+          256
+        ],
+        "parameters": {
+          "description": "Retrieve the authenticated student's verified examination details from the database (name, roll number, department, room number, exam date, exam time, reporting time, required equipment, and official examination instructions). Call this whenever an authenticated student asks about their exam, room, schedule, equipment, or rules.",
+          "source": "database",
+          "workflowId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "uesmUfTjN9ijl3EP"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "schema": [
+              {
+                "display": true,
+                "id": "session_id",
+                "type": "string"
+              }
+            ],
+            "value": {
+              "session_id": "={{ $(\"When chat message received\").first().json.sessionId }}"
+            }
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Google Gemini Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "When chat message received": {
+        "main": [
+          [
+            {
+              "node": "If Message Not Empty",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "If Message Not Empty": {
+        "main": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Empty Message Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "AI Agent": {
+        "main": [
+          null,
+          [
+            {
+              "node": "AI Fallback Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simple Memory": {
+        "ai_memory": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "request_student_otp": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "verify_student_otp": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "get_my_exam_details": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "prasanth sai prasanth sai  (via MCP)",
+    "name": "Production Student Chatbot v1",
+    "description": "Published AI Student Support Chatbot with OTP authentication, Supabase exam lookup, conversation memory, and error handling.",
+    "autosaved": false,
+    "createdAt": "2026-12-26T16:22:31.534Z",
+    "updatedAt": "2026-12-26T16:23:28.000Z"
+  }
+}
