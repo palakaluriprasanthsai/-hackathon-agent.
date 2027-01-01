@@ -1,0 +1,543 @@
+{
+  "id": "SetgKg5jalbVFJnE",
+  "name": "Ultra-Fast Movie Posters PDF & Subtitles SRT",
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2026-12-28T03:11:36.755Z",
+  "updatedAt": "2026-12-28T03:20:15.766Z",
+  "isArchived": false,
+  "versionId": "37b50f59-9b8a-4fb7-be61-bd61b5ddc1e8",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Fast Movie Poster PDF Collector (80-100+ Codes)",
+        "formDescription": "Upload a .pdf or .txt file with movie codes (e.g., NSFS-264-SUB, JUY-534-RM). Runs 10 parallel workers for ultra-fast downloading and sends one combined A4 PDF to Telegram.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Movie Codes File (.pdf or .txt)",
+              "fieldType": "file",
+              "fieldName": "movie_file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.txt",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "4caa6051-90a0-4542-88e2-0876dcd806e9",
+      "name": "Upload Movie Codes (PDF or TXT)",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        192
+      ],
+      "webhookId": "790dfc97-455e-4b61-9c18-230c2bf49da4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ (Object.values($('Upload Movie Codes (PDF or TXT)').item.binary || {})[0]?.fileExtension || Object.values($('Upload Movie Codes (PDF or TXT)').item.binary || {})[0]?.fileName?.split('.').pop() || '').toLowerCase() }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "pdf"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aa3881a3-5eb6-45fc-b313-89d36d5d6f65",
+      "name": "Is PDF File",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ Object.keys($('Upload Movie Codes (PDF or TXT)').item.binary || {})[0] || 'movie_file' }}",
+        "options": {}
+      },
+      "id": "b866496e-fb42-4443-9539-e7c752e4e8b9",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7a5c4a8d-5062-4733-8345-897520c33580",
+      "name": "Unified Raw Text",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        672,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "={{ Object.keys($('Upload Movie Codes (PDF or TXT)').item.binary || {})[0] || 'movie_file' }}",
+        "options": {}
+      },
+      "id": "cc45adbe-734f-4118-8249-572be7d361a2",
+      "name": "Extract TXT Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const startedAt = Date.now();\nconst rawInput = $input.first().json;\nconst rawText = String(rawInput.text ?? rawInput.data ?? '');\n\n// 1. Extract ALL codes globally (handles 2-column PDF tables)\nconst suffixPattern = /[-_]+(?:sub|subtitle|subbed|rm|remastered|c|ch|eng|uc|uncensored|u|hd|fhd|4k|leak|leaked)$/i;\nconst codeMatches = rawText.match(/\\b[A-Za-z]{2,6}[-_]\\d{2,5}(?:[-_][A-Za-z0-9]+)*/g) || [];\nconst seen = new Set();\nconst codes = [];\nlet duplicateCount = 0;\n\nfor (const raw of codeMatches) {\n  const originalCode = raw.trim();\n  let cleaned = originalCode;\n  while (suffixPattern.test(cleaned)) {\n    cleaned = cleaned.replace(suffixPattern, '');\n  }\n  cleaned = cleaned.replace(/[-_]+/g, ' ').replace(/\\s+/g, ' ').trim();\n  const normMatch = cleaned.match(/^([A-Za-z]{2,6})\\s*(\\d{2,5})$/);\n  if (!normMatch) continue;\n\n  const prefix = normMatch[1];\n  const number = normMatch[2];\n  const displayCode = prefix.toUpperCase() + ' ' + number;\n  const slugCode = prefix.toLowerCase() + '-' + number;\n\n  if (seen.has(displayCode)) {\n    duplicateCount++;\n    continue;\n  }\n  seen.add(displayCode);\n  codes.push({\n    sequence: codes.length + 1,\n    originalCode,\n    displayCode,\n    slugCode,\n    prefix,\n    number,\n  });\n}\n\nif (codes.length === 0) {\n  throw new Error('No valid movie codes found in the uploaded file.');\n}\n\nfunction sleep(ms) {\n  return new Promise((resolve) => setTimeout(resolve, ms));\n}\n\nfunction extractBestPosterUrl(html, meta) {\n  const codeNum = parseInt(meta.number, 10);\n  const codeRegex = new RegExp('(?:^|[^A-Za-z])' + meta.prefix + '[-_\\\\s]?0*' + codeNum + '(?=$|[^0-9])', 'i');\n  const exactSlugRegex = new RegExp('/v/' + meta.prefix.toLowerCase() + '-?0*' + codeNum + '(?:-|$|[\\\\x22\\\\x27?])', 'i');\n  const cardChunks = String(html || '').split(/<div\\s+class=[\"']card[\"'][^>]*>/i).slice(1);\n  const seenUrls = new Set();\n  const candidates = [];\n\n  for (const rawChunk of cardChunks) {\n    const chunk = rawChunk.slice(0, 3500);\n    const imgMatch =\n      chunk.match(/<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']/i) ||\n      chunk.match(/<img\\b[^>]*\\bdata-original=[\"']([^\"']+)[\"']/i) ||\n      chunk.match(/<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']/i);\n    if (!imgMatch) continue;\n\n    let imageUrl = imgMatch[1].trim();\n    if (!imageUrl || imageUrl.startsWith('data:')) continue;\n    if (/default-cover\\.jpg|placeholder|loading|sprite/i.test(imageUrl)) continue;\n    if (imageUrl.startsWith('//')) imageUrl = 'https:' + imageUrl;\n    if (imageUrl.startsWith('/')) imageUrl = 'https://javct.net' + imageUrl;\n    if (seenUrls.has(imageUrl)) continue;\n\n    const hrefMatch = chunk.match(/href=[\"'](https?:\\/\\/javct\\.net\\/v\\/[^\"']+|\\/v\\/[^\"']+)[\"']/i);\n    const href = hrefMatch ? hrefMatch[1] : '';\n    const dataTitleMatch = chunk.match(/\\bdata-title=[\"']([^\"']*)[\"']/i);\n    const dataTitle = dataTitleMatch ? dataTitleMatch[1] : '';\n    const textContent = chunk.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ');\n\n    let score = 0;\n    if (exactSlugRegex.test(href)) score += 20;\n    if (codeRegex.test(dataTitle)) score += 18;\n    if (codeRegex.test(href)) score += 15;\n    if (codeRegex.test(textContent)) score += 8;\n    if (/\\b(sub|eng)\\b/i.test(href)) score -= 1;\n\n    if (score >= 8) {\n      seenUrls.add(imageUrl);\n      candidates.push({ imageUrl, score });\n    }\n  }\n  candidates.sort((a, b) => b.score - a.score);\n  return candidates[0] ? candidates[0].imageUrl : '';\n}\n\nfunction guessMime(url) {\n  if (/\\.png(\\?|$)/i.test(url)) return 'image/png';\n  if (/\\.webp(\\?|$)/i.test(url)) return 'image/webp';\n  return 'image/jpeg';\n}\n\n// 2. Fast parallel pool with automatic HTTP 429 rate-limit backoff\nconst CONCURRENCY = 5;\nconst BASE_DELAY_MS = 250;\nconst results = new Array(codes.length);\nlet cursor = 0;\nlet rateLimitPauseUntil = 0;\n\nasync function waitForRateLimit() {\n  const now = Date.now();\n  if (rateLimitPauseUntil > now) {\n    await sleep(rateLimitPauseUntil - now);\n  }\n}\n\nasync function fetchOne(meta) {\n  const searchUrl = 'https://javct.net/search/' + encodeURIComponent(meta.slugCode);\n  let html = '';\n  let lastErr = '';\n\n  for (let attempt = 1; attempt <= 4; attempt++) {\n    await waitForRateLimit();\n    try {\n      html = await this.helpers.httpRequest({\n        method: 'GET',\n        url: searchUrl,\n        headers: {\n          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',\n          'Accept': 'text/html,application/xhtml+xml',\n          'Accept-Language': 'en-US,en;q=0.9',\n        },\n        timeout: 12000,\n        returnFullResponse: false,\n      });\n      if (html) break;\n    } catch (err) {\n      lastErr = err.message || String(err);\n      if (/429/.test(lastErr)) {\n        const pauseMs = attempt * 4000;\n        rateLimitPauseUntil = Math.max(rateLimitPauseUntil, Date.now() + pauseMs);\n        await sleep(pauseMs);\n      } else {\n        await sleep(1000 * attempt);\n      }\n    }\n  }\n\n  if (!html) {\n    return { ...meta, status: 'failed', reason: 'Search failed: ' + lastErr };\n  }\n\n  const imageUrl = extractBestPosterUrl(html, meta);\n  if (!imageUrl) {\n    return { ...meta, status: 'failed', reason: 'No matching poster found' };\n  }\n\n  for (let attempt = 1; attempt <= 3; attempt++) {\n    try {\n      const buf = await this.helpers.httpRequest({\n        method: 'GET',\n        url: imageUrl,\n        headers: {\n          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',\n          'Referer': 'https://javct.net/',\n        },\n        encoding: 'arraybuffer',\n        timeout: 15000,\n        returnFullResponse: false,\n      });\n      const base64 = Buffer.from(buf).toString('base64');\n      const mime = guessMime(imageUrl);\n      return {\n        ...meta,\n        status: 'success',\n        imageUrl,\n        dataUri: 'data:' + mime + ';base64,' + base64,\n      };\n    } catch (err) {\n      lastErr = err.message || String(err);\n      await sleep(1000 * attempt);\n    }\n  }\n\n  return { ...meta, status: 'failed', imageUrl, reason: 'Download failed: ' + lastErr };\n}\n\nasync function worker() {\n  while (cursor < codes.length) {\n    const idx = cursor++;\n    results[idx] = await fetchOne.call(this, codes[idx]);\n    await sleep(BASE_DELAY_MS);\n  }\n}\n\nconst workerCount = Math.min(CONCURRENCY, codes.length);\nawait Promise.all(Array.from({ length: workerCount }, () => worker.call(this)));\n\n// 3. Build single ordered A4 PDF HTML (3-column grid, bold code under each image)\nconst successes = results.filter((r) => r.status === 'success' && r.dataUri);\nconst failures = results.filter((r) => r.status !== 'success');\n\nconst cardsHtml = successes.map((item) => {\n  const code = String(item.displayCode || item.originalCode || '').replace(/[<>&\"]/g, '');\n  return (\n    '<div class=\"card\">' +\n      '<div class=\"img-wrap\">' +\n        '<img src=\"' + item.dataUri + '\" alt=\"' + code + '\" />' +\n      '</div>' +\n      '<div class=\"code\">' + code + '</div>' +\n    '</div>'\n  );\n});\n\nconst dateStr = new Date().toISOString().slice(0, 10);\nconst fileName = 'movie-posters-fast-' + dateStr + '.pdf';\nconst elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);\n\nconst html =\n  '<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" /><style>' +\n  '@page { size: A4 portrait; margin: 12mm 10mm 14mm 10mm; @bottom-center { content: \"Page \" counter(page) \" of \" counter(pages); font-family: Arial, sans-serif; font-size: 9pt; color: #666; } }' +\n  '* { box-sizing: border-box; margin: 0; padding: 0; }' +\n  'body { background: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #111111; }' +\n  '.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }' +\n  '.card { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; background: #ffffff; page-break-inside: avoid; break-inside: avoid; text-align: center; }' +\n  '.img-wrap { width: 100%; height: 220px; overflow: hidden; border-radius: 4px; background: #f9fafb; display: flex; align-items: center; justify-content: center; }' +\n  '.img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }' +\n  '.code { margin-top: 8px; font-size: 11pt; font-weight: 700; letter-spacing: 0.5px; color: #111827; padding: 4px 0; border-top: 1px solid #e5e7eb; }' +\n  '</style></head><body><div class=\"grid\">' +\n  cardsHtml.join('\\n') +\n  '</div></body></html>';\n\nreturn [\n  {\n    json: {\n      fileName,\n      totalCodes: results.length,\n      successCount: successes.length,\n      failedCount: failures.length,\n      duplicateCount,\n      elapsedSeconds,\n      failedCodes: failures.map((f) => ({ sequence: f.sequence, displayCode: f.displayCode, reason: f.reason })),\n    },\n    binary: {\n      data: {\n        data: Buffer.from(html, 'utf-8').toString('base64'),\n        mimeType: 'text/html',\n        fileName: 'index.html',\n      },\n    },\n  },\n];"
+      },
+      "id": "a7d35c30-2fb2-4c10-ae71-252da7b54b29",
+      "name": "Fast Parallel Fetch & Build PDF",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "printBackground",
+              "value": "true"
+            },
+            {
+              "name": "paperWidth",
+              "value": "8.27"
+            },
+            {
+              "name": "paperHeight",
+              "value": "11.69"
+            },
+            {
+              "name": "marginTop",
+              "value": "0"
+            },
+            {
+              "name": "marginBottom",
+              "value": "0"
+            },
+            {
+              "name": "marginLeft",
+              "value": "0"
+            },
+            {
+              "name": "marginRight",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "c27fc863-6ee1-4a6d-a894-08d61cd433e6",
+      "name": "Convert HTML to PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        192
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "6518162975",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "=Movie Posters PDF Ready ({{ $('Fast Parallel Fetch & Build PDF').first().json.elapsedSeconds }}s)\\nTotal: {{ $('Fast Parallel Fetch & Build PDF').first().json.totalCodes }} | Downloaded: {{ $('Fast Parallel Fetch & Build PDF').first().json.successCount }} | Failed: {{ $('Fast Parallel Fetch & Build PDF').first().json.failedCount }} | Duplicates removed: {{ $('Fast Parallel Fetch & Build PDF').first().json.duplicateCount }}",
+          "fileName": "={{ $('Fast Parallel Fetch & Build PDF').first().json.fileName }}"
+        }
+      },
+      "id": "78f099cc-50d0-4635-ba39-c0c954bf7ab6",
+      "name": "Send PDF to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        0
+      ],
+      "webhookId": "b7246c5d-34a6-495d-bf70-6ad1a9c46959",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "completionTitle": "PDF Generated Successfully",
+        "completionMessage": "=Done in {{ $('Fast Parallel Fetch & Build PDF').first().json.elapsedSeconds }}s | Total: {{ $('Fast Parallel Fetch & Build PDF').first().json.totalCodes }} | Downloaded: {{ $('Fast Parallel Fetch & Build PDF').first().json.successCount }} | Failed: {{ $('Fast Parallel Fetch & Build PDF').first().json.failedCount }} | Duplicates removed: {{ $('Fast Parallel Fetch & Build PDF').first().json.duplicateCount }}",
+        "options": {}
+      },
+      "id": "75509493-bfe9-4688-b26e-f06a822e480f",
+      "name": "Return PDF to User",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1344,
+        192
+      ],
+      "webhookId": "81f40437-68ff-457f-b675-897e0174ed51"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "PDF Generation Failed",
+        "completionMessage": "=Gotenberg failed to convert HTML to PDF: {{ $json.error?.message || 'Unknown error' }}",
+        "options": {}
+      },
+      "id": "d7ba1283-5bf0-42fd-a7fd-dcf40b75e2fb",
+      "name": "Return PDF Error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1344,
+        384
+      ],
+      "webhookId": "16038227-d13e-4b43-815d-a9b49b9edd39"
+    },
+    {
+      "parameters": {
+        "formTitle": "Image OCR -> Fast SubtitleCat English SRT Combiner",
+        "formDescription": "Upload 1 to 10+ images containing movie codes (9+ codes per image). Extracts all codes via Gemini Vision, downloads English SRTs from SubtitleCat in parallel, and sends ONE combined SRT file to Telegram.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Movie Code Images (.jpg, .png, .webp)",
+              "fieldType": "file",
+              "fieldName": "images",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "f17438ee-95b0-43f6-9b86-f14a81cfaee3",
+      "name": "Upload Code Images (Subtitles SRT)",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        704
+      ],
+      "webhookId": "2770b104-5921-4304-9a9f-2dc89d0e5f88"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputBinary = $input.first().binary || {};\nconst keys = Object.keys(inputBinary);\n\nif (keys.length === 0) {\n  throw new Error('No images were uploaded.');\n}\n\nreturn keys.map((key, idx) => ({\n  json: {\n    imageIndex: idx + 1,\n    originalField: key,\n    fileName: inputBinary[key].fileName || ('image_' + (idx + 1)),\n  },\n  binary: {\n    data: inputBinary[key],\n  },\n}));"
+      },
+      "id": "8ee18c9d-01d8-4ddc-b016-a13ae1b886a2",
+      "name": "Split Uploaded Images",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const startedAt = Date.now();\nconst ocrItems = $input.all();\n\n// Combine text returned from ALL uploaded images\nconst combinedText = ocrItems\n  .map((item) => {\n    const c = item.json?.content;\n    if (typeof c === 'string') return c;\n    if (c && Array.isArray(c.parts)) return c.parts.map((p) => p.text || '').join('\\n');\n    return String(item.json?.text ?? item.json?.output ?? '');\n  })\n  .join('\\n');\n\n// Extract, clean, deduplicate codes (preserving order)\nconst lines = combinedText.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => l.length > 0);\nconst suffixPattern = /[-_ ]+(sub|subtitle|subbed|rm|remastered|c|ch|eng|uc|uncensored|u|hd|fhd|4k|leak|leaked)$/i;\nconst seen = new Set();\nconst codes = [];\nlet duplicateCount = 0;\n\nfor (const line of lines) {\n  const matches = line.match(/[A-Za-z]{2,6}[-_ ]?\\d{2,5}(?:[-_ ]+[A-Za-z0-9]+)*/g);\n  if (!matches) continue;\n  for (const raw of matches) {\n    const originalCode = raw.trim();\n    let cleaned = originalCode;\n    while (suffixPattern.test(cleaned)) {\n      cleaned = cleaned.replace(suffixPattern, '');\n    }\n    cleaned = cleaned.replace(/[-_]+/g, ' ').replace(/\\s+/g, ' ').trim();\n    const normMatch = cleaned.match(/^([A-Za-z]{2,6})\\s*(\\d{2,5})$/);\n    if (!normMatch) continue;\n    const displayCode = normMatch[1].toUpperCase() + '-' + normMatch[2];\n    const searchQuery = normMatch[1].toUpperCase() + '-' + normMatch[2];\n    if (seen.has(displayCode)) {\n      duplicateCount++;\n      continue;\n    }\n    seen.add(displayCode);\n    codes.push({\n      sequence: codes.length + 1,\n      displayCode,\n      searchQuery,\n      prefix: normMatch[1],\n      number: normMatch[2],\n    });\n  }\n}\n\nif (codes.length === 0) {\n  throw new Error('No movie codes could be extracted from the uploaded images.');\n}\n\nfunction toAbsUrl(href) {\n  if (!href) return '';\n  href = href.trim().replace(/&amp;/g, '&');\n  if (href.startsWith('http://') || href.startsWith('https://')) return href;\n  if (href.startsWith('//')) return 'https:' + href;\n  if (href.startsWith('/')) return 'https://www.subtitlecat.com' + href;\n  return 'https://www.subtitlecat.com/' + href;\n}\n\n// Ultra-fast parallel worker pool (10 concurrent codes)\nconst CONCURRENCY = 10;\nconst results = new Array(codes.length);\nlet cursor = 0;\n\nasync function fetchSubtitleForCode(meta) {\n  const codeRegex = new RegExp('(?:^|[^A-Za-z])' + meta.prefix + '[-_\\\\s]?0*' + parseInt(meta.number, 10) + '(?=$|[^0-9])', 'i');\n  const headers = {\n    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',\n    'Accept': 'text/html,application/xhtml+xml,*/*',\n    'Accept-Language': 'en-US,en;q=0.9',\n  };\n\n  try {\n    // Step 1: Search SubtitleCat\n    const searchUrl = 'https://www.subtitlecat.com/index.php?search=' + encodeURIComponent(meta.searchQuery);\n    const searchHtml = String(await this.helpers.httpRequest({\n      method: 'GET',\n      url: searchUrl,\n      headers,\n      timeout: 12000,\n    }) || '');\n\n    // Find best matching /subs/... page link\n    const linkRegex = /href=[\"'](subs\\/[^\"']+\\.html|\\/subs\\/[^\"']+\\.html)[\"'][^>]*>([\\s\\S]*?)<\\/a>/gi;\n    const pageCandidates = [];\n    let m;\n    while ((m = linkRegex.exec(searchHtml)) !== null) {\n      const href = toAbsUrl(m[1]);\n      const label = m[2].replace(/<[^>]+>/g, ' ').trim();\n      let score = 0;\n      if (codeRegex.test(href)) score += 12;\n      if (codeRegex.test(label)) score += 10;\n      if (score > 0) pageCandidates.push({ href, label, score });\n    }\n\n    if (pageCandidates.length === 0) {\n      return { ...meta, status: 'failed', reason: 'Not found on SubtitleCat search' };\n    }\n    pageCandidates.sort((a, b) => b.score - a.score);\n    const subPageUrl = pageCandidates[0].href;\n\n    // Step 2: Load detail page and locate English .srt download link\n    const subPageHtml = String(await this.helpers.httpRequest({\n      method: 'GET',\n      url: subPageUrl,\n      headers,\n      timeout: 12000,\n    }) || '');\n\n    // Look for English download links (.srt with -en / English)\n    const srtRegex = /href=[\"']([^\"']*\\.srt[^\"']*)[\"']/gi;\n    const srtLinks = [];\n    while ((m = srtRegex.exec(subPageHtml)) !== null) {\n      srtLinks.push(toAbsUrl(m[1]));\n    }\n\n    let enUrl =\n      srtLinks.find((u) => /[-_.]en(?:[-_.]|\\b)/i.test(u) || /english/i.test(u)) ||\n      srtLinks[0] ||\n      '';\n\n    if (!enUrl) {\n      // Fallback: check id=\"download_en\" anchor\n      const idMatch = subPageHtml.match(/id=[\"']download_en[\"'][^>]*href=[\"']([^\"']+)[\"']/i)\n        || subPageHtml.match(/href=[\"']([^\"']+)[\"'][^>]*id=[\"']download_en[\"']/i);\n      if (idMatch) enUrl = toAbsUrl(idMatch[1]);\n    }\n\n    if (!enUrl) {\n      return { ...meta, status: 'failed', subPageUrl, reason: 'English SRT link not found on detail page' };\n    }\n\n    // Step 3: Download the English SRT content\n    const srtText = String(await this.helpers.httpRequest({\n      method: 'GET',\n      url: enUrl,\n      headers: { ...headers, Referer: subPageUrl },\n      timeout: 15000,\n    }) || '').trim();\n\n    if (!srtText || srtText.length < 20) {\n      return { ...meta, status: 'failed', enUrl, reason: 'Downloaded SRT was empty' };\n    }\n\n    return {\n      ...meta,\n      status: 'success',\n      subPageUrl,\n      enUrl,\n      srtText,\n    };\n  } catch (err) {\n    return { ...meta, status: 'failed', reason: err.message || String(err) };\n  }\n}\n\nasync function worker() {\n  while (cursor < codes.length) {\n    const idx = cursor++;\n    results[idx] = await fetchSubtitleForCode.call(this, codes[idx]);\n  }\n}\n\nconst workerCount = Math.min(CONCURRENCY, codes.length);\nawait Promise.all(Array.from({ length: workerCount }, () => worker.call(this)));\n\nconst successes = results.filter((r) => r.status === 'success');\nconst failures = results.filter((r) => r.status !== 'success');\nconst elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);\nconst dateStr = new Date().toISOString().slice(0, 10);\nconst fileName = 'combined-english-subtitles-' + dateStr + '.srt';\n\nconst header =\n  '========================================\\n' +\n  'COMBINED ENGLISH SUBTITLES SUMMARY\\n' +\n  'Date: ' + dateStr + ' | Time: ' + elapsedSeconds + 's\\n' +\n  'Images Processed: ' + ocrItems.length + '\\n' +\n  'Total Codes: ' + results.length + ' | Downloaded: ' + successes.length + ' | Failed: ' + failures.length + ' | Duplicates Removed: ' + duplicateCount + '\\n' +\n  'Missing/Failed: ' + (failures.length ? failures.map((f) => f.displayCode).join(', ') : 'None') + '\\n' +\n  '========================================\\n\\n';\n\nconst body = successes\n  .map((s) => '==================== ' + s.displayCode + ' ====================\\n\\n' + s.srtText + '\\n\\n')\n  .join('');\n\nconst combinedSrt = header + (body || 'No English SRT files were successfully downloaded.\\n');\n\nreturn [\n  {\n    json: {\n      fileName,\n      imagesCount: ocrItems.length,\n      totalCodes: results.length,\n      successCount: successes.length,\n      failedCount: failures.length,\n      duplicateCount,\n      elapsedSeconds,\n      failedCodes: failures.map((f) => ({ displayCode: f.displayCode, reason: f.reason })),\n    },\n    binary: {\n      data: {\n        data: Buffer.from(combinedSrt, 'utf-8').toString('base64'),\n        mimeType: 'text/plain',\n        fileName,\n      },\n    },\n  },\n];"
+      },
+      "id": "ed3062b8-d1e1-40ec-a2ac-0c9d68cf659a",
+      "name": "Fast Parallel SubtitleCat SRT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        1328
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "6518162975",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "=Combined English Subtitles Ready ({{ $('Fast Parallel SubtitleCat SRT').first().json.elapsedSeconds }}s)\\nImages: {{ $('Fast Parallel SubtitleCat SRT').first().json.imagesCount }} | Total Codes: {{ $('Fast Parallel SubtitleCat SRT').first().json.totalCodes }} | Downloaded SRTs: {{ $('Fast Parallel SubtitleCat SRT').first().json.successCount }} | Failed: {{ $('Fast Parallel SubtitleCat SRT').first().json.failedCount }} | Duplicates removed: {{ $('Fast Parallel SubtitleCat SRT').first().json.duplicateCount }}",
+          "fileName": "={{ $('Fast Parallel SubtitleCat SRT').first().json.fileName }}"
+        }
+      },
+      "id": "b8ee3d16-d856-43b8-b203-e173a91e11d1",
+      "name": "Send Combined SRT to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        1232
+      ],
+      "webhookId": "9f0f12e5-9fef-4752-b898-0fcb373f3471",
+      "credentials": {
+        "telegramApi": {
+          "id": "lAQpa0eYF5vBe92Y",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "completionTitle": "Combined English SRT Ready",
+        "completionMessage": "=Done in {{ $('Fast Parallel SubtitleCat SRT').first().json.elapsedSeconds }}s | Images: {{ $('Fast Parallel SubtitleCat SRT').first().json.imagesCount }} | Total Codes: {{ $('Fast Parallel SubtitleCat SRT').first().json.totalCodes }} | Downloaded SRTs: {{ $('Fast Parallel SubtitleCat SRT').first().json.successCount }} | Failed: {{ $('Fast Parallel SubtitleCat SRT').first().json.failedCount }}",
+        "options": {}
+      },
+      "id": "bbc20419-c18a-4c7e-be8a-9c9108ab08eb",
+      "name": "Return Combined SRT to User",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        896,
+        1424
+      ],
+      "webhookId": "1c9eeac6-debc-4c35-89e0-aa46ef257322"
+    }
+  ],
+  "connections": {
+    "Upload Movie Codes (PDF or TXT)": {
+      "main": [
+        [
+          {
+            "node": "Is PDF File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is PDF File": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract TXT Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Unified Raw Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unified Raw Text": {
+      "main": [
+        [
+          {
+            "node": "Fast Parallel Fetch & Build PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract TXT Text": {
+      "main": [
+        [
+          {
+            "node": "Unified Raw Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fast Parallel Fetch & Build PDF": {
+      "main": [
+        [
+          {
+            "node": "Convert HTML to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert HTML to PDF": {
+      "main": [
+        [
+          {
+            "node": "Send PDF to Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Return PDF to User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Code Images (Subtitles SRT)": {
+      "main": [
+        [
+          {
+            "node": "Split Uploaded Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Uploaded Images": {
+      "main": [
+        [
+          {
+            "node": "Fast Parallel SubtitleCat SRT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fast Parallel SubtitleCat SRT": {
+      "main": [
+        [
+          {
+            "node": "Send Combined SRT to Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Return Combined SRT to User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "77da56eb-9bc8-4e7c-aedc-7fc33b2a5c85",
+      "name": "Fast Poster PDF Pipeline",
+      "nodeIds": [
+        "aa3881a3-5eb6-45fc-b313-89d36d5d6f65",
+        "b866496e-fb42-4443-9539-e7c752e4e8b9",
+        "cc45adbe-734f-4118-8249-572be7d361a2",
+        "7a5c4a8d-5062-4733-8345-897520c33580",
+        "a7d35c30-2fb2-4c10-ae71-252da7b54b29",
+        "c27fc863-6ee1-4a6d-a894-08d61cd433e6",
+        "78f099cc-50d0-4635-ba39-c0c954bf7ab6",
+        "75509493-bfe9-4688-b26e-f06a822e480f",
+        "d7ba1283-5bf0-42fd-a7fd-dcf40b75e2fb"
+      ],
+      "description": "Extracts codes from PDF/TXT, downloads posters via 10 parallel workers, builds A4 PDF with code labels, and sends to Telegram + Form."
+    },
+    {
+      "id": "b7d7f2f7-70f9-4124-b62c-0a5d19dd9566",
+      "name": "Image OCR & SubtitleCat SRT Pipeline",
+      "nodeIds": [
+        "8ee18c9d-01d8-4ddc-b016-a13ae1b886a2",
+        "ed3062b8-d1e1-40ec-a2ac-0c9d68cf659a",
+        "b8ee3d16-d856-43b8-b203-e173a91e11d1",
+        "bbc20419-c18a-4c7e-be8a-9c9108ab08eb"
+      ],
+      "description": "Splits uploaded images, extracts codes with Gemini Vision, downloads English SRTs in parallel from SubtitleCat, and combines into one file."
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "SetgKg5jalbVFJnE",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-28T03:11:36.767Z",
+      "updatedAt": "2026-12-28T03:11:36.767Z"
+    }
+  ],
+  "activeVersion": null
+}
