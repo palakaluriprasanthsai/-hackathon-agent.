@@ -1,0 +1,2531 @@
+{
+  "id": "aQCjPLhzzSqLtTzH",
+  "name": "main sub xxx",
+  "active": true,
+  "activeVersionId": "ab4b237b-5211-4938-83ca-1584443f0fbf",
+  "createdAt": "2026-12-27T18:40:25.367Z",
+  "updatedAt": "2026-12-30T05:32:38.793Z",
+  "isArchived": false,
+  "versionId": "22305fc2-0ac0-45e5-b5a8-f6b1bfdcd85c",
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Movie Image Collector & PDF Generator",
+        "formDescription": "Upload a .pdf or .txt file containing movie codes (e.g., NSFS-264-SUB, JUY-534-RM). Codes are cleaned, searched on javct.net, and combined into a single PDF.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Movie Codes File (.pdf or .txt)",
+              "fieldType": "file",
+              "fieldName": "movie_file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.txt",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "e8303a08-8fe3-4998-bc27-2126803dea1a",
+      "name": "Upload Movie Codes",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -1328,
+        832
+      ],
+      "webhookId": "180d70da-eb7a-4935-8d7b-645faf178726"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ (Object.values($('Upload Movie Codes').item.binary || {})[0]?.fileExtension || Object.values($('Upload Movie Codes').item.binary || {})[0]?.fileName?.split('.').pop() || '').toLowerCase() }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "pdf",
+              "id": "132b1057-b0a8-4087-b44a-f74b2fa18c59"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "210d6a51-500b-4d96-9e4c-332304e3aebc",
+      "name": "Is PDF File",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -560,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ Object.keys($('Upload Movie Codes').item.binary || {})[0] || 'movie_file' }}",
+        "options": {}
+      },
+      "id": "e788edba-2494-49fd-a545-8ad02cb24ed1",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -336,
+        704
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "79b12296-774a-4ae8-a289-c5a39be5112f",
+      "name": "Unified Raw Text",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "={{ Object.keys($('Upload Movie Codes').item.binary || {})[0] || 'movie_file' }}",
+        "options": {}
+      },
+      "id": "2c25f6e6-a241-45bd-a5dd-77b7f4046fe5",
+      "name": "Extract TXT Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -336,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawInput = $input.first().json;\nconst rawText = String(rawInput.text ?? rawInput.data ?? '');\n\nconst lines = rawText\n  .split(/\\r?\\n/)\n  .map((line) => line.trim())\n  .filter((line) => line.length > 0);\n\nconst suffixPattern = /[-_ ]+(sub|subtitle|subbed|rm|remastered|c|ch|eng|uc|uncensored|u|hd|fhd|4k|leak|leaked)$/i;\n\nconst seen = new Set();\nconst results = [];\nlet duplicateCount = 0;\n\nfor (const line of lines) {\n  const codeMatch = line.match(/[A-Za-z]{2,6}[-_ ]?\\d{2,5}(?:[-_ ]+[A-Za-z0-9]+)*/);\n  if (!codeMatch) continue;\n\n  const originalCode = codeMatch[0].trim();\n  let cleaned = originalCode;\n\n  while (suffixPattern.test(cleaned)) {\n    cleaned = cleaned.replace(suffixPattern, '');\n  }\n\n  cleaned = cleaned.replace(/[-_]+/g, ' ').replace(/\\s+/g, ' ').trim();\n  const normMatch = cleaned.match(/^([A-Za-z]{2,6})\\s*(\\d{2,5})$/);\n  if (!normMatch) continue;\n\n  const prefix = normMatch[1];\n  const number = normMatch[2];\n  const displayCode = prefix.toUpperCase() + ' ' + number;\n  const searchQuery = displayCode.toLowerCase();\n  const slugCode = prefix.toLowerCase() + '-' + number;\n\n  if (seen.has(displayCode)) {\n    duplicateCount++;\n    continue;\n  }\n  seen.add(displayCode);\n\n  results.push({\n    json: {\n      sequence: results.length + 1,\n      originalCode,\n      displayCode,\n      searchQuery,\n      slugCode,\n      duplicateCountInFile: duplicateCount,\n    },\n  });\n}\n\nif (results.length === 0) {\n  throw new Error('No valid movie codes found in the uploaded file.');\n}\n\nreturn results.map((r) => ({\n  json: {\n    ...r.json,\n    duplicateCountInFile: duplicateCount,\n  },\n}));"
+      },
+      "id": "1dae0812-0008-4d0a-b6d6-461134886071",
+      "name": "Extract & Clean Codes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collect items across ALL loop iterations (not just the last item on done output)\nfunction collectAllRuns(nodeName) {\n  const out = [];\n  for (let r = 0; r < 2000; r++) {\n    let runItems;\n    try {\n      runItems = $(nodeName).all(0, r);\n    } catch (e) {\n      break;\n    }\n    if (!runItems || runItems.length === 0) break;\n    for (const item of runItems) {\n      if (item && item.json && typeof item.json.sequence === 'number') {\n        out.push(item.json);\n      }\n    }\n  }\n  return out;\n}\n\nconst bySeq = new Map();\nfor (const row of [\n  ...collectAllRuns('Record Download Success'),\n  ...collectAllRuns('Record Search Failure'),\n  ...collectAllRuns('Record Missing Image'),\n  ...collectAllRuns('Record Download Failure'),\n]) {\n  if (!bySeq.has(row.sequence) || row.status === 'success') {\n    bySeq.set(row.sequence, row);\n  }\n}\n\nconst items = Array.from(bySeq.values()).sort((a, b) => (a.sequence || 0) - (b.sequence || 0));\nconst successes = items.filter((i) => i.status === 'success' && i.dataUri);\nconst failures = items.filter((i) => i.status !== 'success');\n\nconst cardsHtml = successes.map((item) => {\n  const code = String(item.displayCode || item.originalCode || '').replace(/[<>&\"]/g, '');\n  return (\n    '<div class=\"card\">' +\n      '<div class=\"img-wrap\">' +\n        '<img src=\"' + item.dataUri + '\" alt=\"' + code + '\" />' +\n      '</div>' +\n      '<div class=\"code\">' + code + '</div>' +\n    '</div>'\n  );\n});\n\nconst dateStr = new Date().toISOString().slice(0, 10);\nconst fileName = 'movie-posters-' + dateStr + '.pdf';\n\nconst html =\n  '<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" /><style>' +\n  '@page { size: A4 portrait; margin: 12mm 10mm 14mm 10mm; @bottom-center { content: \"Page \" counter(page) \" of \" counter(pages); font-family: Arial, sans-serif; font-size: 9pt; color: #666; } }' +\n  '* { box-sizing: border-box; margin: 0; padding: 0; }' +\n  'body { background: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #111111; }' +\n  '.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }' +\n  '.card { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; background: #ffffff; page-break-inside: avoid; break-inside: avoid; text-align: center; }' +\n  '.img-wrap { width: 100%; height: 220px; overflow: hidden; border-radius: 4px; background: #f9fafb; display: flex; align-items: center; justify-content: center; }' +\n  '.img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }' +\n  '.code { margin-top: 8px; font-size: 11pt; font-weight: 700; letter-spacing: 0.5px; color: #111827; padding: 4px 0; border-top: 1px solid #e5e7eb; }' +\n  '</style></head><body><div class=\"grid\">' +\n  cardsHtml.join('\\n') +\n  '</div></body></html>';\n\nconst allCodes = $('Extract & Clean Codes').all();\nconst duplicateCount = allCodes.length > 0 ? (allCodes[0].json.duplicateCountInFile ?? 0) : 0;\n\nreturn [\n  {\n    json: {\n      fileName,\n      totalCodes: items.length,\n      successCount: successes.length,\n      failedCount: failures.length,\n      duplicateCount,\n      failedCodes: failures.map((f) => ({\n        sequence: f.sequence,\n        originalCode: f.originalCode,\n        displayCode: f.displayCode,\n        reason: f.errorMessage,\n      })),\n    },\n    binary: {\n      data: {\n        data: Buffer.from(html, 'utf-8').toString('base64'),\n        mimeType: 'text/html',\n        fileName: 'index.html',\n      },\n    },\n  },\n];"
+      },
+      "id": "77adef31-4bd8-4d34-9119-03b426105f22",
+      "name": "Build PDF HTML & Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        96
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "printBackground",
+              "value": "true"
+            },
+            {
+              "name": "paperWidth",
+              "value": "8.27"
+            },
+            {
+              "name": "paperHeight",
+              "value": "11.69"
+            },
+            {
+              "name": "marginTop",
+              "value": "0"
+            },
+            {
+              "name": "marginBottom",
+              "value": "0"
+            },
+            {
+              "name": "marginLeft",
+              "value": "0"
+            },
+            {
+              "name": "marginRight",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "3f6d3857-f7d5-4056-b6e3-0f615a0d06e8",
+      "name": "Convert HTML to PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 1.5
+      },
+      "id": "c2da3f14-59d0-4f7e-9cd1-8615fadfa89b",
+      "name": "Rate Limit Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        480
+      ],
+      "webhookId": "9ed80db7-5f9d-4b81-8033-b0cf43bf0dac"
+    },
+    {
+      "parameters": {
+        "url": "=https://javct.net/search/{{ encodeURIComponent($('Process One Code').item.json.slugCode) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "c0756584-ab3d-4274-9dd0-acbe3dc674ed",
+      "name": "Search Movie Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        480
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = String($input.first().json.data ?? '');\nconst meta = $('Process One Code').item.json;\n\nconst parts = meta.displayCode.split(' ');\nconst prefix = parts[0];\nconst num = parts[1];\n// Matches NSFS-264, NSFS 264, nsfs-264-sub, juy-534-rm, jur-446, etc.\nconst codeRegex = new RegExp('(?:^|[^A-Za-z])' + prefix + '[-_\\\\s]?0*' + parseInt(num, 10) + '(?=$|[^0-9])', 'i');\nconst exactSlugRegex = new RegExp('/v/' + prefix.toLowerCase() + '-?0*' + parseInt(num, 10) + '(?:-|$|[\"\\'?])', 'i');\n\n// Split HTML by verified javct.net card container: <div class=\"card\">\nconst cardChunks = html.split(/<div\\s+class=[\"']card[\"'][^>]*>/i).slice(1);\nconst seenUrls = new Set();\nconst candidates = [];\n\nfor (const rawChunk of cardChunks) {\n  // Keep each card bounded before the next major section/footer\n  const chunk = rawChunk.slice(0, 3500);\n\n  // Extract poster URL (verified: data-src on img.lazy)\n  const imgMatch =\n    chunk.match(/<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']/i) ||\n    chunk.match(/<img\\b[^>]*\\bdata-original=[\"']([^\"']+)[\"']/i) ||\n    chunk.match(/<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']/i);\n  if (!imgMatch) continue;\n\n  let imageUrl = imgMatch[1].trim();\n  if (!imageUrl || imageUrl.startsWith('data:')) continue;\n  if (/default-cover\\.jpg|placeholder|loading|sprite/i.test(imageUrl)) continue;\n  if (imageUrl.startsWith('//')) imageUrl = 'https:' + imageUrl;\n  if (imageUrl.startsWith('/')) imageUrl = 'https://javct.net' + imageUrl;\n\n  if (seenUrls.has(imageUrl)) continue;\n\n  // Extract verified movie link & code label from the card\n  const hrefMatch = chunk.match(/href=[\"'](https?:\\/\\/javct\\.net\\/v\\/[^\"']+|\\/v\\/[^\"']+)[\"']/i);\n  const href = hrefMatch ? hrefMatch[1] : '';\n  const dataTitleMatch = chunk.match(/\\bdata-title=[\"']([^\"']*)[\"']/i);\n  const dataTitle = dataTitleMatch ? dataTitleMatch[1] : '';\n\n  // Also grab visible text inside card\n  const textContent = chunk.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ');\n\n  let score = 0;\n  if (exactSlugRegex.test(href)) score += 20;\n  if (codeRegex.test(dataTitle)) score += 18;\n  if (codeRegex.test(href)) score += 15;\n  if (codeRegex.test(textContent)) score += 8;\n\n  // Prefer base/uncensored/clean release if same image appears multiple times\n  if (/\\b(sub|eng)\\b/i.test(href)) score -= 1;\n\n  if (score >= 8) {\n    seenUrls.add(imageUrl);\n    candidates.push({\n      imageUrl,\n      href,\n      dataTitle,\n      score,\n    });\n  }\n}\n\n// Always pick ONLY ONE best image per movie code\ncandidates.sort((a, b) => b.score - a.score);\nconst best = candidates[0];\n\nreturn [\n  {\n    json: {\n      sequence: meta.sequence,\n      originalCode: meta.originalCode,\n      displayCode: meta.displayCode,\n      searchQuery: meta.searchQuery,\n      slugCode: meta.slugCode,\n      imageUrl: best ? best.imageUrl : '',\n      matchedHref: best ? best.href : '',\n      matchedTitle: best ? best.dataTitle : '',\n      matchCount: candidates.length,\n      errorMessage: best ? '' : 'No matching poster found for ' + meta.displayCode,\n    },\n  },\n];"
+      },
+      "id": "84a8eef5-519b-4bd9-bc1a-f5eb475bfc76",
+      "name": "Pick Single Best Image",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Pick Single Best Image').item.json.imageUrl }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0afd9670-d552-47dd-b817-cf790a7ad49e",
+      "name": "Has Valid Image URL",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2016,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Pick Single Best Image').item.json.imageUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            },
+            {
+              "name": "Referer",
+              "value": "https://javct.net/"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "0e208891-ac35-4660-a26e-64c3215ca74b",
+      "name": "Download Movie Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2240,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s-seq",
+              "name": "sequence",
+              "type": "number",
+              "value": "={{ $('Encode Image Base64').item.json.sequence }}"
+            },
+            {
+              "id": "s-orig",
+              "name": "originalCode",
+              "type": "string",
+              "value": "={{ $('Encode Image Base64').item.json.originalCode }}"
+            },
+            {
+              "id": "s-disp",
+              "name": "displayCode",
+              "type": "string",
+              "value": "={{ $('Encode Image Base64').item.json.displayCode }}"
+            },
+            {
+              "id": "s-query",
+              "name": "searchQuery",
+              "type": "string",
+              "value": "={{ $('Encode Image Base64').item.json.searchQuery }}"
+            },
+            {
+              "id": "s-url",
+              "name": "imageUrl",
+              "type": "string",
+              "value": "={{ $('Encode Image Base64').item.json.imageUrl }}"
+            },
+            {
+              "id": "s-datauri",
+              "name": "dataUri",
+              "type": "string",
+              "value": "={{ $('Encode Image Base64').item.json.dataUri }}"
+            },
+            {
+              "id": "s-status",
+              "name": "status",
+              "type": "string",
+              "value": "success"
+            },
+            {
+              "id": "s-err",
+              "name": "errorMessage",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "87c1c545-012f-4d0f-99e8-15a4570cc315",
+      "name": "Record Download Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2464,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "f9c033a4-5427-4c8c-8f95-c1e5454c4301",
+      "name": "Process One Code",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "df-seq",
+              "name": "sequence",
+              "value": "={{ $('Process One Code').item.json.sequence }}",
+              "type": "number"
+            },
+            {
+              "id": "df-orig",
+              "name": "originalCode",
+              "value": "={{ $('Process One Code').item.json.originalCode }}",
+              "type": "string"
+            },
+            {
+              "id": "df-disp",
+              "name": "displayCode",
+              "value": "={{ $('Process One Code').item.json.displayCode }}",
+              "type": "string"
+            },
+            {
+              "id": "df-query",
+              "name": "searchQuery",
+              "value": "={{ $('Process One Code').item.json.searchQuery }}",
+              "type": "string"
+            },
+            {
+              "id": "df-url",
+              "name": "imageUrl",
+              "value": "={{ $('Pick Single Best Image').item.json.imageUrl }}",
+              "type": "string"
+            },
+            {
+              "id": "df-status",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "df-err",
+              "name": "errorMessage",
+              "value": "={{ $json.error?.message || 'Image download failed' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b39c48e4-2e72-4684-9fdb-3db0c189acde",
+      "name": "Record Download Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2464,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "mi-seq",
+              "name": "sequence",
+              "value": "={{ $('Process One Code').item.json.sequence }}",
+              "type": "number"
+            },
+            {
+              "id": "mi-orig",
+              "name": "originalCode",
+              "value": "={{ $('Process One Code').item.json.originalCode }}",
+              "type": "string"
+            },
+            {
+              "id": "mi-disp",
+              "name": "displayCode",
+              "value": "={{ $('Process One Code').item.json.displayCode }}",
+              "type": "string"
+            },
+            {
+              "id": "mi-query",
+              "name": "searchQuery",
+              "value": "={{ $('Process One Code').item.json.searchQuery }}",
+              "type": "string"
+            },
+            {
+              "id": "mi-url",
+              "name": "imageUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "mi-status",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "mi-err",
+              "name": "errorMessage",
+              "value": "={{ $('Pick Single Best Image').item.json.errorMessage || 'No matching poster found' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2605ca16-701e-4128-8a18-66b87bd7cdd3",
+      "name": "Record Missing Image",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2240,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sf-seq",
+              "name": "sequence",
+              "value": "={{ $('Process One Code').item.json.sequence }}",
+              "type": "number"
+            },
+            {
+              "id": "sf-orig",
+              "name": "originalCode",
+              "value": "={{ $('Process One Code').item.json.originalCode }}",
+              "type": "string"
+            },
+            {
+              "id": "sf-disp",
+              "name": "displayCode",
+              "value": "={{ $('Process One Code').item.json.displayCode }}",
+              "type": "string"
+            },
+            {
+              "id": "sf-query",
+              "name": "searchQuery",
+              "value": "={{ $('Process One Code').item.json.searchQuery }}",
+              "type": "string"
+            },
+            {
+              "id": "sf-url",
+              "name": "imageUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "sf-status",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "sf-err",
+              "name": "errorMessage",
+              "value": "={{ $json.error?.message || 'Search request failed' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8862cc5d-a2fc-4d01-8e3a-ae91f1de9aa8",
+      "name": "Record Search Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1792,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Process One Code').item.json;\nconst picked = $('Pick Single Best Image').item.json;\nconst binaryData = $input.first().binary?.data;\n\nif (!binaryData) {\n  throw new Error('No binary image returned for ' + meta.displayCode);\n}\n\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst mime = binaryData.mimeType || 'image/webp';\nconst dataUri = 'data:' + mime + ';base64,' + buffer.toString('base64');\n\nreturn [\n  {\n    json: {\n      sequence: meta.sequence,\n      originalCode: meta.originalCode,\n      displayCode: meta.displayCode,\n      searchQuery: meta.searchQuery,\n      imageUrl: picked.imageUrl,\n      mimeType: mime,\n      dataUri,\n      status: 'success',\n      errorMessage: '',\n    },\n  },\n];"
+      },
+      "id": "190339ff-8e9f-411a-a529-24083ecb38d3",
+      "name": "Encode Image Base64",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Subtitle Merger (SubtitleCat English SRT)",
+        "formDescription": "Upload up to 6 PDFs or screenshots that contain video codes like JUQ-674. You get ONE PDF with all the English subtitles back.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Upload 1 (PDF or screenshot)",
+              "fieldType": "file",
+              "fieldName": "upload_1",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Upload 2 (PDF or screenshot)",
+              "fieldType": "file",
+              "fieldName": "upload_2"
+            },
+            {
+              "fieldLabel": "Upload 3 (PDF or screenshot)",
+              "fieldType": "file",
+              "fieldName": "upload_3"
+            },
+            {
+              "fieldLabel": "Upload 4 (PDF or screenshot)",
+              "fieldType": "file",
+              "fieldName": "upload_4"
+            },
+            {
+              "fieldLabel": "Upload 5 (PDF or screenshot)",
+              "fieldType": "file",
+              "fieldName": "upload_5"
+            },
+            {
+              "fieldLabel": "Upload 6 (PDF or screenshot)",
+              "fieldType": "file",
+              "fieldName": "upload_6"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Get subtitles PDF"
+        }
+      },
+      "id": "9b094582-e973-4482-88ca-e150f03b11da",
+      "name": "Upload Docs Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -1328,
+        2160
+      ],
+      "webhookId": "b3cd20df-81bc-49aa-bd2b-4b8f627514d3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const bin = $input.first().binary || {};\nconst keys = Object.keys(bin).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));\nif (!keys.length) throw new Error('No files uploaded. Please upload at least one PDF or screenshot.');\nreturn keys.map((k, i) => {\n  const f = bin[k];\n  const name = f.fileName || k;\n  const mime = f.mimeType || '';\n  return {\n    json: { order: i, fileName: name, mimeType: mime, isPdf: /pdf/i.test(mime) || /\\.pdf$/i.test(name) },\n    binary: { data: f },\n  };\n});"
+      },
+      "id": "0f1804e7-afa9-46c3-a241-18310c7757b0",
+      "name": "Split Uploads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        2416
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isPdf }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7bfae1a7-72c6-4c6b-b009-e6d3b58e0cec",
+      "name": "Is PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -336,
+        2416
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "joinPages": true,
+          "keepSource": "json"
+        }
+      },
+      "id": "e463046d-4149-45f4-8a53-6fea8fb953ad",
+      "name": "Read PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        304,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ocr.space/parse/image",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "language",
+              "value": "eng"
+            },
+            {
+              "name": "OCREngine",
+              "value": "2"
+            },
+            {
+              "name": "scale",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "2c73d493-45cf-4225-a4b9-e07d50dfd72a",
+      "name": "OCR Screenshot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -112,
+        2512
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "order",
+              "type": "number",
+              "value": "={{ $(\"Split Uploads\").item.json.order }}"
+            },
+            {
+              "id": "a2",
+              "name": "fileName",
+              "type": "string",
+              "value": "={{ $(\"Split Uploads\").item.json.fileName }}"
+            },
+            {
+              "id": "a3",
+              "name": "text",
+              "type": "string",
+              "value": "={{ ($json.ParsedResults || []).map(r => r.ParsedText).join(\"\\n\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d80959e8-6bcc-494b-b9b8-b0b1b3bf7262",
+      "name": "Shape OCR Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        112,
+        2512
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "02b35368-c225-457b-a973-a4c9ee3648cc",
+      "name": "Combine Document Text",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        336,
+        2416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds codes like \"juq-674ike\", \"JUQ 674\", \"JUQ674\" and normalises them. Keeps document order, removes duplicates.\nconst rows = $input.all().map(i => i.json).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));\nconst STOP = new Set(['PAGE','TOP','VOL','NO','EP','PART','CHAPTER','FIG','TABLE','SECTION','VERSION','MP','HD','FHD','MB','KB','GB','REV','SIZE','YEAR','DATE','CALL','TEL','PHONE','ID','ISO','UTF','MM','CM','KG','USD','INR','RS','HTTP','HTTPS','WWW','SCREEN','SHOT','IMG','IMAGE','PHOTO','SCREENSHOT','VID','VIDEO','AUDIO','FILE','PDF','DOC','COPY','TAKE']);\nconst re = /\\b([A-Za-z]{2,6})[\\s_-]{0,2}(\\d{3,5})([A-Za-z]{0,3})\\b/g;\nconst seen = new Set();\nconst out = [];\nfor (const r of rows) {\n  const text = String(r.text || '');\n  let m;\n  while ((m = re.exec(text)) !== null) {\n    const letters = m[1].toUpperCase();\n    const digits = m[2];\n    if (STOP.has(letters)) continue;\n    const code = letters + '-' + digits;\n    const key = (r.order ?? 0) + '|' + code;\n    if (seen.has(key)) continue;\n    seen.add(key);\n    out.push({ json: { code, query: letters.toLowerCase() + ' ' + digits, letters, digits, source: r.fileName || '' } });\n  }\n}\nif (!out.length) throw new Error('No codes like JUQ-674 were found in the uploaded files.');\nreturn out;"
+      },
+      "id": "e6df4c7f-0f24-4994-a5cd-ae71641e0850",
+      "name": "Extract Codes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        2240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://javc.net/?s={{ encodeURIComponent($json.query) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 2000
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "8db2f541-fc4b-4123-ba16-5488df9a64a2",
+      "name": "Search JAVC",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1280,
+        2368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks the code really exists on javc.net (flag only - never drops a code).\nconst codes = $('Extract Codes').all();\nreturn $input.all().map((it, i) => {\n  const c = codes[i].json;\n  const norm = String(it.json.data || '').toLowerCase().replace(/[^a-z0-9]/g, '');\n  const key = (c.letters + c.digits).toLowerCase();\n  return { json: { ...c, javcFound: norm.includes(key) } };\n});"
+      },
+      "id": "c8f41da1-6cbb-4884-bb1f-8d41702a298f",
+      "name": "Confirm on JAVC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        2240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://www.subtitlecat.com/index.php?search={{ encodeURIComponent($json.code) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 2000
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "96b374c0-4172-4d03-ae92-1736d8ab575d",
+      "name": "Search SubtitleCat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1792,
+        2224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Chooses the search result whose page name matches the code exactly. Codes without a match are skipped (listed as missing at the end).\nconst meta = $('Confirm on JAVC').all();\nconst BASE = 'https://www.subtitlecat.com/';\nconst out = [];\n$input.all().forEach((it, i) => {\n  const c = meta[i].json;\n  const html = String(it.json.data || '');\n  const key = (c.letters + c.digits).toLowerCase();\n  const links = [...new Set([...html.matchAll(/href=[\"']([^\"']*subs\\/\\d+\\/[^\"']+?\\.html)[\"']/gi)].map(m => m[1]))];\n  const good = links.filter(l => {\n    const file = decodeURIComponent(l.split('/').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');\n    const idx = file.indexOf(key);\n    if (idx < 0) return false;\n    const next = file[idx + key.length];\n    return !next || !/\\d/.test(next);\n  });\n  const best = good[0];\n  if (!best) return;\n  const pageUrl = /^https?:/i.test(best) ? best : BASE + best.replace(/^\\.?\\//, '');\n  out.push({ json: { ...c, pageUrl } });\n});\nreturn out;"
+      },
+      "id": "d510de2a-a389-44cd-8531-28fcbefc9199",
+      "name": "Pick Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        2224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.pageUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 2000
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "3561cb2f-972d-4462-8ee5-0f0ba21eae4f",
+      "name": "Open Subtitle Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2304,
+        2384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds the English .srt download link on the subtitle page.\nconst meta = $('Pick Result').all();\nconst BASE = 'https://www.subtitlecat.com/';\nconst out = [];\n$input.all().forEach((it, i) => {\n  const c = meta[i].json;\n  const html = String(it.json.data || '');\n  const m =\n    html.match(/id=[\"']download_en[\"'][^>]*href=[\"']([^\"']+)[\"']/i) ||\n    html.match(/href=[\"']([^\"']+)[\"'][^>]*id=[\"']download_en[\"']/i) ||\n    html.match(/href=[\"']([^\"']*-en\\.srt)[\"']/i);\n  if (!m) return;\n  const href = m[1].replace(/&amp;/g, '&');\n  const srtUrl = /^https?:/i.test(href) ? href : BASE + href.replace(/^\\.?\\//, '');\n  out.push({ json: { ...c, srtUrl } });\n});\nreturn out;"
+      },
+      "id": "3a693e1a-cce1-449f-9c5a-08a49d19bb9e",
+      "name": "Find English SRT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        2224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.srtUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "61f2c083-00c1-4ca3-863d-7d85e8fd1bba",
+      "name": "Download English SRT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2688,
+        2224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One .srt file per code (named CODE.srt), kept in upload order, ready to be zipped.\nconst meta = $('Find English SRT').all().map(i => i.json);\nconst allCodes = $('Extract Codes').all().map(i => i.json.code);\nconst binary = {};\nconst props = [];\nconst used = [];\nconst names = {};\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const text = String(items[i].json.data || '').trim();\n  if (!text || text.indexOf('-->') < 0 || /^\\s*<(!doctype|html)/i.test(text)) continue;\n  const code = meta[i] && meta[i].code ? meta[i].code : 'file-' + (i + 1);\n  names[code] = (names[code] || 0) + 1;\n  const base = names[code] > 1 ? code + '-' + names[code] : code;\n  const key = 'f' + props.length;\n  binary[key] = await this.helpers.prepareBinaryData(Buffer.from(text + '\\n', 'utf8'), base + '.srt', 'application/x-subrip');\n  props.push(key);\n  used.push(code);\n}\nif (!props.length) throw new Error('No English subtitles could be downloaded for: ' + allCodes.join(', '));\nconst remaining = [...allCodes];\nfor (const u of used) { const k = remaining.indexOf(u); if (k >= 0) remaining.splice(k, 1); }\nreturn [{\n  json: { total: allCodes.length, merged: used.length, props: props.join(','), included: used.join(', '), missing: remaining.length ? remaining.join(', ') : 'none' },\n  binary,\n}];"
+      },
+      "id": "c2cd6e8c-50cd-4b64-ab8a-15fe71a1453c",
+      "name": "Build SRT Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        2272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "compress",
+        "binaryPropertyName": "={{ $json.props }}",
+        "fileName": "subtitles.zip",
+        "binaryPropertyOutput": "zipped"
+      },
+      "id": "6680e649-349f-4f1c-8fbb-a766e818237e",
+      "name": "Zip SRT Files",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        3184,
+        2272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "completionTitle": "Your subtitles are ready",
+        "completionMessage": "Download subtitles.zip, extract it, and load each CODE.srt file as a subtitle in your video player (e.g. MX Player).",
+        "inputDataFieldName": "zipped",
+        "options": {}
+      },
+      "id": "dad3ce1a-cdd8-48c3-8ad1-652c65c787e6",
+      "name": "Return Merged SRT",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3408,
+        2272
+      ],
+      "webhookId": "688659f8-e913-4f8d-9348-a1718d81314d"
+    }
+  ],
+  "connections": {
+    "Upload Movie Codes": {
+      "main": [
+        [
+          {
+            "node": "Is PDF File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is PDF File": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract TXT Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Unified Raw Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unified Raw Text": {
+      "main": [
+        [
+          {
+            "node": "Extract & Clean Codes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract TXT Text": {
+      "main": [
+        [
+          {
+            "node": "Unified Raw Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract & Clean Codes": {
+      "main": [
+        [
+          {
+            "node": "Process One Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build PDF HTML & Summary": {
+      "main": [
+        [
+          {
+            "node": "Convert HTML to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert HTML to PDF": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "Rate Limit Delay": {
+      "main": [
+        [
+          {
+            "node": "Search Movie Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Movie Page": {
+      "main": [
+        [
+          {
+            "node": "Pick Single Best Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Search Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Single Best Image": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Image URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Image URL": {
+      "main": [
+        [
+          {
+            "node": "Download Movie Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Missing Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Movie Image": {
+      "main": [
+        [
+          {
+            "node": "Encode Image Base64",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Download Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Download Success": {
+      "main": [
+        [
+          {
+            "node": "Process One Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process One Code": {
+      "main": [
+        [
+          {
+            "node": "Build PDF HTML & Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rate Limit Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Download Failure": {
+      "main": [
+        [
+          {
+            "node": "Process One Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Missing Image": {
+      "main": [
+        [
+          {
+            "node": "Process One Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Search Failure": {
+      "main": [
+        [
+          {
+            "node": "Process One Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encode Image Base64": {
+      "main": [
+        [
+          {
+            "node": "Record Download Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Docs Form": {
+      "main": [
+        [
+          {
+            "node": "Split Uploads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Uploads": {
+      "main": [
+        [
+          {
+            "node": "Is PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is PDF?": {
+      "main": [
+        [
+          {
+            "node": "Read PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OCR Screenshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Combine Document Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Screenshot": {
+      "main": [
+        [
+          {
+            "node": "Shape OCR Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape OCR Text": {
+      "main": [
+        [
+          {
+            "node": "Combine Document Text",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine Document Text": {
+      "main": [
+        [
+          {
+            "node": "Extract Codes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Codes": {
+      "main": [
+        [
+          {
+            "node": "Search JAVC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search JAVC": {
+      "main": [
+        [
+          {
+            "node": "Confirm on JAVC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm on JAVC": {
+      "main": [
+        [
+          {
+            "node": "Search SubtitleCat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search SubtitleCat": {
+      "main": [
+        [
+          {
+            "node": "Pick Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Result": {
+      "main": [
+        [
+          {
+            "node": "Open Subtitle Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open Subtitle Page": {
+      "main": [
+        [
+          {
+            "node": "Find English SRT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find English SRT": {
+      "main": [
+        [
+          {
+            "node": "Download English SRT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download English SRT": {
+      "main": [
+        [
+          {
+            "node": "Build SRT Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build SRT Files": {
+      "main": [
+        [
+          {
+            "node": "Zip SRT Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zip SRT Files": {
+      "main": [
+        [
+          {
+            "node": "Return Merged SRT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "a7f9c2d0-4d84-4fdd-af35-84e2749d58e8",
+      "name": "Input & Code Cleaning",
+      "nodeIds": [
+        "210d6a51-500b-4d96-9e4c-332304e3aebc",
+        "e788edba-2494-49fd-a545-8ad02cb24ed1",
+        "2c25f6e6-a241-45bd-a5dd-77b7f4046fe5",
+        "79b12296-774a-4ae8-a289-c5a39be5112f",
+        "1dae0812-0008-4d0a-b6d6-461134886071"
+      ],
+      "description": "Routes PDF or TXT uploads, extracts text, strips suffixes like -SUB/-RM, deduplicates, and numbers codes."
+    },
+    {
+      "id": "cb7ba91b-d4e0-4436-99f2-9e8acbea6e86",
+      "name": "Search & Image Download",
+      "nodeIds": [
+        "f9c033a4-5427-4c8c-8f95-c1e5454c4301",
+        "c2da3f14-59d0-4f7e-9cd1-8615fadfa89b",
+        "c0756584-ab3d-4274-9dd0-acbe3dc674ed",
+        "84a8eef5-519b-4bd9-bc1a-f5eb475bfc76",
+        "0afd9670-d552-47dd-b817-cf790a7ad49e",
+        "0e208891-ac35-4660-a26e-64c3215ca74b",
+        "190339ff-8e9f-411a-a529-24083ecb38d3",
+        "87c1c545-012f-4d0f-99e8-15a4570cc315",
+        "8862cc5d-a2fc-4d01-8e3a-ae91f1de9aa8",
+        "2605ca16-701e-4128-8a18-66b87bd7cdd3",
+        "b39c48e4-2e72-4684-9fdb-3db0c189acde"
+      ],
+      "description": "Loops one code at a time, picks one poster, downloads and encodes base64, and logs failures safely."
+    },
+    {
+      "id": "19008e9e-c797-494a-856b-e4afc35ab115",
+      "name": "PDF Generation & Delivery",
+      "nodeIds": [
+        "77adef31-4bd8-4d34-9119-03b426105f22",
+        "3f6d3857-f7d5-4056-b6e3-0f615a0d06e8"
+      ],
+      "description": "Collects all loop images in order, builds A4 PDF grid with code labels, converts via Gotenberg, and sends to Telegram + Form."
+    },
+    {
+      "id": "f2ab43e2-8397-4e0a-91bf-3dc7bda8e73b",
+      "name": "Read uploaded files",
+      "nodeIds": [
+        "0f1804e7-afa9-46c3-a241-18310c7757b0",
+        "7bfae1a7-72c6-4c6b-b009-e6d3b58e0cec",
+        "e463046d-4149-45f4-8a53-6fea8fb953ad",
+        "2c73d493-45cf-4225-a4b9-e07d50dfd72a",
+        "d80959e8-6bcc-494b-b9b8-b0b1b3bf7262",
+        "02b35368-c225-457b-a973-a4c9ee3648cc"
+      ],
+      "description": "Takes the form uploads, reads text from PDFs directly and from screenshots via OCR, then combines it."
+    },
+    {
+      "id": "8449268b-9267-416e-95b3-cfcd639432a1",
+      "name": "Identify video codes",
+      "nodeIds": [
+        "e6df4c7f-0f24-4994-a5cd-ae71641e0850",
+        "8db2f541-fc4b-4123-ba16-5488df9a64a2",
+        "c8f41da1-6cbb-4884-bb1f-8d41702a298f"
+      ],
+      "description": "Pulls codes like JUQ-674 from the text with regex, removes duplicates, and checks each on javc.net."
+    },
+    {
+      "id": "8b842e82-43af-4d0f-a28e-b02f691f1956",
+      "name": "Download English subtitles",
+      "nodeIds": [
+        "96b374c0-4172-4d03-ae92-1736d8ab575d",
+        "d510de2a-a389-44cd-8531-28fcbefc9199",
+        "3561cb2f-972d-4462-8ee5-0f0ba21eae4f",
+        "3a693e1a-cce1-449f-9c5a-08a49d19bb9e",
+        "61f2c083-00c1-4ca3-863d-7d85e8fd1bba"
+      ],
+      "description": "Searches SubtitleCat per code, opens the matching page and downloads its English SRT, one at a time."
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "aQCjPLhzzSqLtTzH",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-27T18:40:25.372Z",
+      "updatedAt": "2026-12-27T18:40:25.372Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "ab4b237b-5211-4938-83ca-1584443f0fbf",
+    "workflowId": "aQCjPLhzzSqLtTzH",
+    "nodes": [
+      {
+        "parameters": {
+          "formTitle": "Movie Image Collector & PDF Generator",
+          "formDescription": "Upload a .pdf or .txt file containing movie codes (e.g., NSFS-264-SUB, JUY-534-RM). Codes are cleaned, searched on javct.net, and combined into a single PDF.",
+          "formFields": {
+            "values": [
+              {
+                "fieldLabel": "Movie Codes File (.pdf or .txt)",
+                "fieldType": "file",
+                "fieldName": "movie_file",
+                "multipleFiles": false,
+                "acceptFileTypes": ".pdf,.txt",
+                "requiredField": true
+              }
+            ]
+          },
+          "responseMode": "lastNode",
+          "options": {}
+        },
+        "id": "e8303a08-8fe3-4998-bc27-2126803dea1a",
+        "name": "Upload Movie Codes",
+        "type": "n8n-nodes-base.formTrigger",
+        "typeVersion": 2.8,
+        "position": [
+          0,
+          816
+        ],
+        "webhookId": "180d70da-eb7a-4935-8d7b-645faf178726"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": false,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ (Object.values($('Upload Movie Codes').item.binary || {})[0]?.fileExtension || Object.values($('Upload Movie Codes').item.binary || {})[0]?.fileName?.split('.').pop() || '').toLowerCase() }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "pdf"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "210d6a51-500b-4d96-9e4c-332304e3aebc",
+        "name": "Is PDF File",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          224,
+          816
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "pdf",
+          "binaryPropertyName": "={{ Object.keys($('Upload Movie Codes').item.binary || {})[0] || 'movie_file' }}",
+          "options": {}
+        },
+        "id": "e788edba-2494-49fd-a545-8ad02cb24ed1",
+        "name": "Extract PDF Text",
+        "type": "n8n-nodes-base.extractFromFile",
+        "typeVersion": 1.2,
+        "position": [
+          448,
+          720
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "79b12296-774a-4ae8-a289-c5a39be5112f",
+        "name": "Unified Raw Text",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          672,
+          816
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "text",
+          "binaryPropertyName": "={{ Object.keys($('Upload Movie Codes').item.binary || {})[0] || 'movie_file' }}",
+          "options": {}
+        },
+        "id": "2c25f6e6-a241-45bd-a5dd-77b7f4046fe5",
+        "name": "Extract TXT Text",
+        "type": "n8n-nodes-base.extractFromFile",
+        "typeVersion": 1.2,
+        "position": [
+          448,
+          912
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const rawInput = $input.first().json;\nconst rawText = String(rawInput.text ?? rawInput.data ?? '');\n\nconst lines = rawText\n  .split(/\\r?\\n/)\n  .map((line) => line.trim())\n  .filter((line) => line.length > 0);\n\nconst suffixPattern = /[-_ ]+(sub|subtitle|subbed|rm|remastered|c|ch|eng|uc|uncensored|u|hd|fhd|4k|leak|leaked)$/i;\n\nconst seen = new Set();\nconst results = [];\nlet duplicateCount = 0;\n\nfor (const line of lines) {\n  const codeMatch = line.match(/[A-Za-z]{2,6}[-_ ]?\\d{2,5}(?:[-_ ]+[A-Za-z0-9]+)*/);\n  if (!codeMatch) continue;\n\n  const originalCode = codeMatch[0].trim();\n  let cleaned = originalCode;\n\n  while (suffixPattern.test(cleaned)) {\n    cleaned = cleaned.replace(suffixPattern, '');\n  }\n\n  cleaned = cleaned.replace(/[-_]+/g, ' ').replace(/\\s+/g, ' ').trim();\n  const normMatch = cleaned.match(/^([A-Za-z]{2,6})\\s*(\\d{2,5})$/);\n  if (!normMatch) continue;\n\n  const prefix = normMatch[1];\n  const number = normMatch[2];\n  const displayCode = prefix.toUpperCase() + ' ' + number;\n  const searchQuery = displayCode.toLowerCase();\n  const slugCode = prefix.toLowerCase() + '-' + number;\n\n  if (seen.has(displayCode)) {\n    duplicateCount++;\n    continue;\n  }\n  seen.add(displayCode);\n\n  results.push({\n    json: {\n      sequence: results.length + 1,\n      originalCode,\n      displayCode,\n      searchQuery,\n      slugCode,\n      duplicateCountInFile: duplicateCount,\n    },\n  });\n}\n\nif (results.length === 0) {\n  throw new Error('No valid movie codes found in the uploaded file.');\n}\n\nreturn results.map((r) => ({\n  json: {\n    ...r.json,\n    duplicateCountInFile: duplicateCount,\n  },\n}));"
+        },
+        "id": "1dae0812-0008-4d0a-b6d6-461134886071",
+        "name": "Extract & Clean Codes",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          816
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "// Collect items across ALL loop iterations (not just the last item on done output)\nfunction collectAllRuns(nodeName) {\n  const out = [];\n  for (let r = 0; r < 2000; r++) {\n    let runItems;\n    try {\n      runItems = $(nodeName).all(0, r);\n    } catch (e) {\n      break;\n    }\n    if (!runItems || runItems.length === 0) break;\n    for (const item of runItems) {\n      if (item && item.json && typeof item.json.sequence === 'number') {\n        out.push(item.json);\n      }\n    }\n  }\n  return out;\n}\n\nconst bySeq = new Map();\nfor (const row of [\n  ...collectAllRuns('Record Download Success'),\n  ...collectAllRuns('Record Search Failure'),\n  ...collectAllRuns('Record Missing Image'),\n  ...collectAllRuns('Record Download Failure'),\n]) {\n  if (!bySeq.has(row.sequence) || row.status === 'success') {\n    bySeq.set(row.sequence, row);\n  }\n}\n\nconst items = Array.from(bySeq.values()).sort((a, b) => (a.sequence || 0) - (b.sequence || 0));\nconst successes = items.filter((i) => i.status === 'success' && i.dataUri);\nconst failures = items.filter((i) => i.status !== 'success');\n\nconst cardsHtml = successes.map((item) => {\n  const code = String(item.displayCode || item.originalCode || '').replace(/[<>&\"]/g, '');\n  return (\n    '<div class=\"card\">' +\n      '<div class=\"img-wrap\">' +\n        '<img src=\"' + item.dataUri + '\" alt=\"' + code + '\" />' +\n      '</div>' +\n      '<div class=\"code\">' + code + '</div>' +\n    '</div>'\n  );\n});\n\nconst dateStr = new Date().toISOString().slice(0, 10);\nconst fileName = 'movie-posters-' + dateStr + '.pdf';\n\nconst html =\n  '<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" /><style>' +\n  '@page { size: A4 portrait; margin: 12mm 10mm 14mm 10mm; @bottom-center { content: \"Page \" counter(page) \" of \" counter(pages); font-family: Arial, sans-serif; font-size: 9pt; color: #666; } }' +\n  '* { box-sizing: border-box; margin: 0; padding: 0; }' +\n  'body { background: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #111111; }' +\n  '.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }' +\n  '.card { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; background: #ffffff; page-break-inside: avoid; break-inside: avoid; text-align: center; }' +\n  '.img-wrap { width: 100%; height: 220px; overflow: hidden; border-radius: 4px; background: #f9fafb; display: flex; align-items: center; justify-content: center; }' +\n  '.img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }' +\n  '.code { margin-top: 8px; font-size: 11pt; font-weight: 700; letter-spacing: 0.5px; color: #111827; padding: 4px 0; border-top: 1px solid #e5e7eb; }' +\n  '</style></head><body><div class=\"grid\">' +\n  cardsHtml.join('\\n') +\n  '</div></body></html>';\n\nconst allCodes = $('Extract & Clean Codes').all();\nconst duplicateCount = allCodes.length > 0 ? (allCodes[0].json.duplicateCountInFile ?? 0) : 0;\n\nreturn [\n  {\n    json: {\n      fileName,\n      totalCodes: items.length,\n      successCount: successes.length,\n      failedCount: failures.length,\n      duplicateCount,\n      failedCodes: failures.map((f) => ({\n        sequence: f.sequence,\n        originalCode: f.originalCode,\n        displayCode: f.displayCode,\n        reason: f.errorMessage,\n      })),\n    },\n    binary: {\n      data: {\n        data: Buffer.from(html, 'utf-8').toString('base64'),\n        mimeType: 'text/html',\n        fileName: 'index.html',\n      },\n    },\n  },\n];"
+        },
+        "id": "77adef31-4bd8-4d34-9119-03b426105f22",
+        "name": "Build PDF HTML & Summary",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1344,
+          96
+        ],
+        "executeOnce": true
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://localhost:3000/forms/chromium/convert/html",
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "parameterType": "formBinaryData",
+                "name": "files",
+                "inputDataFieldName": "data"
+              },
+              {
+                "name": "printBackground",
+                "value": "true"
+              },
+              {
+                "name": "paperWidth",
+                "value": "8.27"
+              },
+              {
+                "name": "paperHeight",
+                "value": "11.69"
+              },
+              {
+                "name": "marginTop",
+                "value": "0"
+              },
+              {
+                "name": "marginBottom",
+                "value": "0"
+              },
+              {
+                "name": "marginLeft",
+                "value": "0"
+              },
+              {
+                "name": "marginRight",
+                "value": "0"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            },
+            "timeout": 30000
+          }
+        },
+        "id": "3f6d3857-f7d5-4056-b6e3-0f615a0d06e8",
+        "name": "Convert HTML to PDF",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1568,
+          96
+        ],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 5000,
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "amount": 1.5
+        },
+        "id": "c2da3f14-59d0-4f7e-9cd1-8615fadfa89b",
+        "name": "Rate Limit Delay",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.3,
+        "position": [
+          1344,
+          480
+        ],
+        "webhookId": "9ed80db7-5f9d-4b81-8033-b0cf43bf0dac"
+      },
+      {
+        "parameters": {
+          "url": "=https://javct.net/search/{{ encodeURIComponent($('Process One Code').item.json.slugCode) }}",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "User-Agent",
+                "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+              },
+              {
+                "name": "Accept",
+                "value": "text/html,application/xhtml+xml"
+              },
+              {
+                "name": "Accept-Language",
+                "value": "en-US,en;q=0.9"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "text"
+              }
+            },
+            "timeout": 15000
+          }
+        },
+        "id": "c0756584-ab3d-4274-9dd0-acbe3dc674ed",
+        "name": "Search Movie Page",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1568,
+          480
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "jsCode": "const html = String($input.first().json.data ?? '');\nconst meta = $('Process One Code').item.json;\n\nconst parts = meta.displayCode.split(' ');\nconst prefix = parts[0];\nconst num = parts[1];\n// Matches NSFS-264, NSFS 264, nsfs-264-sub, juy-534-rm, jur-446, etc.\nconst codeRegex = new RegExp('(?:^|[^A-Za-z])' + prefix + '[-_\\\\s]?0*' + parseInt(num, 10) + '(?=$|[^0-9])', 'i');\nconst exactSlugRegex = new RegExp('/v/' + prefix.toLowerCase() + '-?0*' + parseInt(num, 10) + '(?:-|$|[\"\\'?])', 'i');\n\n// Split HTML by verified javct.net card container: <div class=\"card\">\nconst cardChunks = html.split(/<div\\s+class=[\"']card[\"'][^>]*>/i).slice(1);\nconst seenUrls = new Set();\nconst candidates = [];\n\nfor (const rawChunk of cardChunks) {\n  // Keep each card bounded before the next major section/footer\n  const chunk = rawChunk.slice(0, 3500);\n\n  // Extract poster URL (verified: data-src on img.lazy)\n  const imgMatch =\n    chunk.match(/<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']/i) ||\n    chunk.match(/<img\\b[^>]*\\bdata-original=[\"']([^\"']+)[\"']/i) ||\n    chunk.match(/<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']/i);\n  if (!imgMatch) continue;\n\n  let imageUrl = imgMatch[1].trim();\n  if (!imageUrl || imageUrl.startsWith('data:')) continue;\n  if (/default-cover\\.jpg|placeholder|loading|sprite/i.test(imageUrl)) continue;\n  if (imageUrl.startsWith('//')) imageUrl = 'https:' + imageUrl;\n  if (imageUrl.startsWith('/')) imageUrl = 'https://javct.net' + imageUrl;\n\n  if (seenUrls.has(imageUrl)) continue;\n\n  // Extract verified movie link & code label from the card\n  const hrefMatch = chunk.match(/href=[\"'](https?:\\/\\/javct\\.net\\/v\\/[^\"']+|\\/v\\/[^\"']+)[\"']/i);\n  const href = hrefMatch ? hrefMatch[1] : '';\n  const dataTitleMatch = chunk.match(/\\bdata-title=[\"']([^\"']*)[\"']/i);\n  const dataTitle = dataTitleMatch ? dataTitleMatch[1] : '';\n\n  // Also grab visible text inside card\n  const textContent = chunk.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ');\n\n  let score = 0;\n  if (exactSlugRegex.test(href)) score += 20;\n  if (codeRegex.test(dataTitle)) score += 18;\n  if (codeRegex.test(href)) score += 15;\n  if (codeRegex.test(textContent)) score += 8;\n\n  // Prefer base/uncensored/clean release if same image appears multiple times\n  if (/\\b(sub|eng)\\b/i.test(href)) score -= 1;\n\n  if (score >= 8) {\n    seenUrls.add(imageUrl);\n    candidates.push({\n      imageUrl,\n      href,\n      dataTitle,\n      score,\n    });\n  }\n}\n\n// Always pick ONLY ONE best image per movie code\ncandidates.sort((a, b) => b.score - a.score);\nconst best = candidates[0];\n\nreturn [\n  {\n    json: {\n      sequence: meta.sequence,\n      originalCode: meta.originalCode,\n      displayCode: meta.displayCode,\n      searchQuery: meta.searchQuery,\n      slugCode: meta.slugCode,\n      imageUrl: best ? best.imageUrl : '',\n      matchedHref: best ? best.href : '',\n      matchedTitle: best ? best.dataTitle : '',\n      matchCount: candidates.length,\n      errorMessage: best ? '' : 'No matching poster found for ' + meta.displayCode,\n    },\n  },\n];"
+        },
+        "id": "84a8eef5-519b-4bd9-bc1a-f5eb475bfc76",
+        "name": "Pick Single Best Image",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1792,
+          384
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": false,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $('Pick Single Best Image').item.json.imageUrl }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEmpty",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "0afd9670-d552-47dd-b817-cf790a7ad49e",
+        "name": "Has Valid Image URL",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          2016,
+          384
+        ]
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Pick Single Best Image').item.json.imageUrl }}",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "User-Agent",
+                "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+              },
+              {
+                "name": "Referer",
+                "value": "https://javct.net/"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            },
+            "timeout": 20000
+          }
+        },
+        "id": "0e208891-ac35-4660-a26e-64c3215ca74b",
+        "name": "Download Movie Image",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2240,
+          288
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000,
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "s-seq",
+                "name": "sequence",
+                "type": "number",
+                "value": "={{ $('Encode Image Base64').item.json.sequence }}"
+              },
+              {
+                "id": "s-orig",
+                "name": "originalCode",
+                "type": "string",
+                "value": "={{ $('Encode Image Base64').item.json.originalCode }}"
+              },
+              {
+                "id": "s-disp",
+                "name": "displayCode",
+                "type": "string",
+                "value": "={{ $('Encode Image Base64').item.json.displayCode }}"
+              },
+              {
+                "id": "s-query",
+                "name": "searchQuery",
+                "type": "string",
+                "value": "={{ $('Encode Image Base64').item.json.searchQuery }}"
+              },
+              {
+                "id": "s-url",
+                "name": "imageUrl",
+                "type": "string",
+                "value": "={{ $('Encode Image Base64').item.json.imageUrl }}"
+              },
+              {
+                "id": "s-datauri",
+                "name": "dataUri",
+                "type": "string",
+                "value": "={{ $('Encode Image Base64').item.json.dataUri }}"
+              },
+              {
+                "id": "s-status",
+                "name": "status",
+                "type": "string",
+                "value": "success"
+              },
+              {
+                "id": "s-err",
+                "name": "errorMessage",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "87c1c545-012f-4d0f-99e8-15a4570cc315",
+        "name": "Record Download Success",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          2464,
+          560
+        ]
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "id": "f9c033a4-5427-4c8c-8f95-c1e5454c4301",
+        "name": "Process One Code",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          1120,
+          816
+        ]
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "df-seq",
+                "name": "sequence",
+                "value": "={{ $('Process One Code').item.json.sequence }}",
+                "type": "number"
+              },
+              {
+                "id": "df-orig",
+                "name": "originalCode",
+                "value": "={{ $('Process One Code').item.json.originalCode }}",
+                "type": "string"
+              },
+              {
+                "id": "df-disp",
+                "name": "displayCode",
+                "value": "={{ $('Process One Code').item.json.displayCode }}",
+                "type": "string"
+              },
+              {
+                "id": "df-query",
+                "name": "searchQuery",
+                "value": "={{ $('Process One Code').item.json.searchQuery }}",
+                "type": "string"
+              },
+              {
+                "id": "df-url",
+                "name": "imageUrl",
+                "value": "={{ $('Pick Single Best Image').item.json.imageUrl }}",
+                "type": "string"
+              },
+              {
+                "id": "df-status",
+                "name": "status",
+                "value": "failed",
+                "type": "string"
+              },
+              {
+                "id": "df-err",
+                "name": "errorMessage",
+                "value": "={{ $json.error?.message || 'Image download failed' }}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "b39c48e4-2e72-4684-9fdb-3db0c189acde",
+        "name": "Record Download Failure",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          2464,
+          768
+        ]
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "mi-seq",
+                "name": "sequence",
+                "value": "={{ $('Process One Code').item.json.sequence }}",
+                "type": "number"
+              },
+              {
+                "id": "mi-orig",
+                "name": "originalCode",
+                "value": "={{ $('Process One Code').item.json.originalCode }}",
+                "type": "string"
+              },
+              {
+                "id": "mi-disp",
+                "name": "displayCode",
+                "value": "={{ $('Process One Code').item.json.displayCode }}",
+                "type": "string"
+              },
+              {
+                "id": "mi-query",
+                "name": "searchQuery",
+                "value": "={{ $('Process One Code').item.json.searchQuery }}",
+                "type": "string"
+              },
+              {
+                "id": "mi-url",
+                "name": "imageUrl",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "id": "mi-status",
+                "name": "status",
+                "value": "failed",
+                "type": "string"
+              },
+              {
+                "id": "mi-err",
+                "name": "errorMessage",
+                "value": "={{ $('Pick Single Best Image').item.json.errorMessage || 'No matching poster found' }}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "2605ca16-701e-4128-8a18-66b87bd7cdd3",
+        "name": "Record Missing Image",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          2240,
+          480
+        ]
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "sf-seq",
+                "name": "sequence",
+                "value": "={{ $('Process One Code').item.json.sequence }}",
+                "type": "number"
+              },
+              {
+                "id": "sf-orig",
+                "name": "originalCode",
+                "value": "={{ $('Process One Code').item.json.originalCode }}",
+                "type": "string"
+              },
+              {
+                "id": "sf-disp",
+                "name": "displayCode",
+                "value": "={{ $('Process One Code').item.json.displayCode }}",
+                "type": "string"
+              },
+              {
+                "id": "sf-query",
+                "name": "searchQuery",
+                "value": "={{ $('Process One Code').item.json.searchQuery }}",
+                "type": "string"
+              },
+              {
+                "id": "sf-url",
+                "name": "imageUrl",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "id": "sf-status",
+                "name": "status",
+                "value": "failed",
+                "type": "string"
+              },
+              {
+                "id": "sf-err",
+                "name": "errorMessage",
+                "value": "={{ $json.error?.message || 'Search request failed' }}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "8862cc5d-a2fc-4d01-8e3a-ae91f1de9aa8",
+        "name": "Record Search Failure",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          1792,
+          576
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const meta = $('Process One Code').item.json;\nconst picked = $('Pick Single Best Image').item.json;\nconst binaryData = $input.first().binary?.data;\n\nif (!binaryData) {\n  throw new Error('No binary image returned for ' + meta.displayCode);\n}\n\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst mime = binaryData.mimeType || 'image/webp';\nconst dataUri = 'data:' + mime + ';base64,' + buffer.toString('base64');\n\nreturn [\n  {\n    json: {\n      sequence: meta.sequence,\n      originalCode: meta.originalCode,\n      displayCode: meta.displayCode,\n      searchQuery: meta.searchQuery,\n      imageUrl: picked.imageUrl,\n      mimeType: mime,\n      dataUri,\n      status: 'success',\n      errorMessage: '',\n    },\n  },\n];"
+        },
+        "id": "190339ff-8e9f-411a-a529-24083ecb38d3",
+        "name": "Encode Image Base64",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2368,
+          288
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "sendDocument",
+          "chatId": "6518162975",
+          "file": "data",
+          "additionalFields": {}
+        },
+        "id": "507a8bcd-76cc-40be-820e-f96f22677850",
+        "name": "Send PDF to Telegram",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.3,
+        "position": [
+          1808,
+          64
+        ],
+        "webhookId": "6b306042-3193-4200-91da-fd0a54dee7d6",
+        "credentials": {
+          "telegramApi": {
+            "id": "lAQpa0eYF5vBe92Y",
+            "name": "Telegram account"
+          }
+        },
+        "onError": "continueRegularOutput"
+      }
+    ],
+    "connections": {
+      "Upload Movie Codes": {
+        "main": [
+          [
+            {
+              "node": "Is PDF File",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is PDF File": {
+        "main": [
+          [
+            {
+              "node": "Extract PDF Text",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Extract TXT Text",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract PDF Text": {
+        "main": [
+          [
+            {
+              "node": "Unified Raw Text",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Unified Raw Text": {
+        "main": [
+          [
+            {
+              "node": "Extract & Clean Codes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract TXT Text": {
+        "main": [
+          [
+            {
+              "node": "Unified Raw Text",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract & Clean Codes": {
+        "main": [
+          [
+            {
+              "node": "Process One Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build PDF HTML & Summary": {
+        "main": [
+          [
+            {
+              "node": "Convert HTML to PDF",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Convert HTML to PDF": {
+        "main": [
+          [
+            {
+              "node": "Send PDF to Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Rate Limit Delay": {
+        "main": [
+          [
+            {
+              "node": "Search Movie Page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Search Movie Page": {
+        "main": [
+          [
+            {
+              "node": "Pick Single Best Image",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Record Search Failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Single Best Image": {
+        "main": [
+          [
+            {
+              "node": "Has Valid Image URL",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Valid Image URL": {
+        "main": [
+          [
+            {
+              "node": "Download Movie Image",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Record Missing Image",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Download Movie Image": {
+        "main": [
+          [
+            {
+              "node": "Encode Image Base64",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Record Download Failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Record Download Success": {
+        "main": [
+          [
+            {
+              "node": "Process One Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Process One Code": {
+        "main": [
+          [
+            {
+              "node": "Build PDF HTML & Summary",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Rate Limit Delay",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Record Download Failure": {
+        "main": [
+          [
+            {
+              "node": "Process One Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Record Missing Image": {
+        "main": [
+          [
+            {
+              "node": "Process One Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Record Search Failure": {
+        "main": [
+          [
+            {
+              "node": "Process One Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Encode Image Base64": {
+        "main": [
+          [
+            {
+              "node": "Record Download Success",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "a7f9c2d0-4d84-4fdd-af35-84e2749d58e8",
+        "name": "Input & Code Cleaning",
+        "nodeIds": [
+          "210d6a51-500b-4d96-9e4c-332304e3aebc",
+          "e788edba-2494-49fd-a545-8ad02cb24ed1",
+          "2c25f6e6-a241-45bd-a5dd-77b7f4046fe5",
+          "79b12296-774a-4ae8-a289-c5a39be5112f",
+          "1dae0812-0008-4d0a-b6d6-461134886071"
+        ],
+        "description": "Routes PDF or TXT uploads, extracts text, strips suffixes like -SUB/-RM, deduplicates, and numbers codes."
+      },
+      {
+        "id": "cb7ba91b-d4e0-4436-99f2-9e8acbea6e86",
+        "name": "Search & Image Download",
+        "nodeIds": [
+          "f9c033a4-5427-4c8c-8f95-c1e5454c4301",
+          "c2da3f14-59d0-4f7e-9cd1-8615fadfa89b",
+          "c0756584-ab3d-4274-9dd0-acbe3dc674ed",
+          "84a8eef5-519b-4bd9-bc1a-f5eb475bfc76",
+          "0afd9670-d552-47dd-b817-cf790a7ad49e",
+          "0e208891-ac35-4660-a26e-64c3215ca74b",
+          "190339ff-8e9f-411a-a529-24083ecb38d3",
+          "87c1c545-012f-4d0f-99e8-15a4570cc315",
+          "8862cc5d-a2fc-4d01-8e3a-ae91f1de9aa8",
+          "2605ca16-701e-4128-8a18-66b87bd7cdd3",
+          "b39c48e4-2e72-4684-9fdb-3db0c189acde"
+        ],
+        "description": "Loops one code at a time, picks one poster, downloads and encodes base64, and logs failures safely."
+      },
+      {
+        "id": "19008e9e-c797-494a-856b-e4afc35ab115",
+        "name": "PDF Generation & Delivery",
+        "nodeIds": [
+          "77adef31-4bd8-4d34-9119-03b426105f22",
+          "3f6d3857-f7d5-4056-b6e3-0f615a0d06e8",
+          "507a8bcd-76cc-40be-820e-f96f22677850"
+        ],
+        "description": "Collects all loop images in order, builds A4 PDF grid with code labels, converts via Gotenberg, and sends to Telegram + Form."
+      }
+    ],
+    "authors": "prasanth sai prasanth sai ",
+    "name": "main subtextract 1.1",
+    "description": "",
+    "autosaved": true,
+    "createdAt": "2026-12-28T12:23:41.557Z",
+    "updatedAt": "2026-12-28T12:25:51.000Z"
+  }
+}
