@@ -1,0 +1,735 @@
+{
+  "id": "HaWb1LoPEYIBpWOB",
+  "name": "BALERION - WhatsApp Message Collector",
+  "active": true,
+  "activeVersionId": "d24cec17-9a54-47ea-aa41-0eef21fd7ace",
+  "createdAt": "2026-12-26T17:07:31.096Z",
+  "updatedAt": "2026-12-27T08:41:17.737Z",
+  "isArchived": false,
+  "versionId": "d24cec17-9a54-47ea-aa41-0eef21fd7ace",
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "8012acb3-b527-4a11-a1cb-f4abf54a9cca",
+      "name": "WAHA Incoming Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "balerion-waha-incoming",
+        "authentication": "none",
+        "responseMode": "onReceived",
+        "options": {
+          "responseData": "{\"ok\":true}"
+        }
+      },
+      "webhookId": "e5ab3a7d-6e82-409b-a724-de29ac5eb14b"
+    },
+    {
+      "id": "22e0ba5a-ec36-42e2-99eb-0f90b4ff5620",
+      "name": "Normalize WAHA Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "event_type",
+              "name": "event_type",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).event ?? \"\" }}"
+            },
+            {
+              "id": "session_name",
+              "name": "session_name",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).session ?? \"default\" }}"
+            },
+            {
+              "id": "message_id",
+              "name": "message_id",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?.id ?? \"\" }}"
+            },
+            {
+              "id": "chat_id",
+              "name": "chat_id",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?.from ?? \"\" }}"
+            },
+            {
+              "id": "group_name",
+              "name": "group_name",
+              "type": "string",
+              "value": "={{ String(($json.body ?? $json).payload?._data?.chat?.name ?? ($json.body ?? $json).payload?._data?.groupMetadata?.subject ?? ($json.body ?? $json).payload?.chatName ?? \"\").trim() }}"
+            },
+            {
+              "id": "is_group",
+              "name": "is_group",
+              "type": "boolean",
+              "value": "={{ String(($json.body ?? $json).payload?.from ?? \"\").endsWith(\"@g.us\") }}"
+            },
+            {
+              "id": "from_me",
+              "name": "from_me",
+              "type": "boolean",
+              "value": "={{ Boolean(($json.body ?? $json).payload?.fromMe) }}"
+            },
+            {
+              "id": "sender_id",
+              "name": "sender_id",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?.participant ?? ($json.body ?? $json).payload?.from ?? \"\" }}"
+            },
+            {
+              "id": "sender_name",
+              "name": "sender_name",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?._data?.notifyName ?? ($json.body ?? $json).payload?.notifyName ?? \"Unknown\" }}"
+            },
+            {
+              "id": "message_text",
+              "name": "message_text",
+              "type": "string",
+              "value": "={{ String(($json.body ?? $json).payload?.body ?? \"\").trim() }}"
+            },
+            {
+              "id": "has_media",
+              "name": "has_media",
+              "type": "boolean",
+              "value": "={{ Boolean(($json.body ?? $json).payload?.hasMedia) }}"
+            },
+            {
+              "id": "media_url",
+              "name": "media_url",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?.media?.url ?? \"\" }}"
+            },
+            {
+              "id": "media_mimetype",
+              "name": "media_mimetype",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?.media?.mimetype ?? \"\" }}"
+            },
+            {
+              "id": "timestamp_iso",
+              "name": "timestamp_iso",
+              "type": "string",
+              "value": "={{ ($json.body ?? $json).payload?.timestamp ? new Date(Number(($json.body ?? $json).payload.timestamp) * 1000).toISOString() : new Date().toISOString() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "61f92e2d-8f8c-4a8a-b9a6-e8cb93457d58",
+      "name": "Is Relevant Group Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cond-event",
+              "leftValue": "={{ $json.event_type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "message"
+            },
+            {
+              "id": "cond-group",
+              "leftValue": "={{ $json.is_group }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-not-self",
+              "leftValue": "={{ $json.from_me }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-has-content",
+              "leftValue": "={{ $json.message_text.length > 0 || $json.has_media }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "7beafc4d-5eba-439c-8fca-799308845c14",
+      "name": "Ignored Non-Group or Empty Event",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6d998348-9660-484c-9807-ba7dcd46f0b3",
+      "name": "Is Authorized College Group",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-whitelist",
+              "leftValue": "={{ [\"iii cse-b group\", \"iii cse (2024-28)\", \"mvr ii year boys\"].includes($json.group_name.toLowerCase()) || [].includes($json.chat_id) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "30baaefd-316e-416f-902f-5d29cdab76a1",
+      "name": "Ignored Unlisted Group",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        896,
+        128
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b52241d9-a907-4f2b-8908-05a6b5b6465e",
+      "name": "Classify & Extract Message",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        -48
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rm1gqJay8asd6040"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "display": true,
+              "id": "message_text",
+              "type": "string"
+            },
+            {
+              "display": true,
+              "id": "group_name",
+              "type": "string"
+            },
+            {
+              "display": true,
+              "id": "sender_name",
+              "type": "string"
+            },
+            {
+              "display": true,
+              "id": "timestamp_iso",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "group_name": "={{ $json.group_name }}",
+            "message_text": "={{ $json.message_text }}",
+            "sender_name": "={{ $json.sender_name }}",
+            "timestamp_iso": "={{ $json.timestamp_iso }}"
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "WAHA Incoming Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize WAHA Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize WAHA Message": {
+      "main": [
+        [
+          {
+            "node": "Is Relevant Group Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Relevant Group Message": {
+      "main": [
+        [
+          {
+            "node": "Is Authorized College Group",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignored Non-Group or Empty Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Authorized College Group": {
+      "main": [
+        [
+          {
+            "node": "Classify & Extract Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignored Unlisted Group",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": null,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "HaWb1LoPEYIBpWOB",
+      "projectId": "rFhid7oN4uqUmARE",
+      "createdAt": "2026-12-26T17:07:31.103Z",
+      "updatedAt": "2026-12-26T17:07:31.103Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "d24cec17-9a54-47ea-aa41-0eef21fd7ace",
+    "workflowId": "HaWb1LoPEYIBpWOB",
+    "nodes": [
+      {
+        "id": "8012acb3-b527-4a11-a1cb-f4abf54a9cca",
+        "name": "WAHA Incoming Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.3,
+        "position": [
+          0,
+          96
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "balerion-waha-incoming",
+          "authentication": "none",
+          "responseMode": "onReceived",
+          "options": {
+            "responseData": "{\"ok\":true}"
+          }
+        },
+        "webhookId": "e5ab3a7d-6e82-409b-a724-de29ac5eb14b"
+      },
+      {
+        "id": "22e0ba5a-ec36-42e2-99eb-0f90b4ff5620",
+        "name": "Normalize WAHA Message",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          224,
+          96
+        ],
+        "parameters": {
+          "mode": "manual",
+          "assignments": {
+            "assignments": [
+              {
+                "id": "event_type",
+                "name": "event_type",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).event ?? \"\" }}"
+              },
+              {
+                "id": "session_name",
+                "name": "session_name",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).session ?? \"default\" }}"
+              },
+              {
+                "id": "message_id",
+                "name": "message_id",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?.id ?? \"\" }}"
+              },
+              {
+                "id": "chat_id",
+                "name": "chat_id",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?.from ?? \"\" }}"
+              },
+              {
+                "id": "group_name",
+                "name": "group_name",
+                "type": "string",
+                "value": "={{ String(($json.body ?? $json).payload?._data?.chat?.name ?? ($json.body ?? $json).payload?._data?.groupMetadata?.subject ?? ($json.body ?? $json).payload?.chatName ?? \"\").trim() }}"
+              },
+              {
+                "id": "is_group",
+                "name": "is_group",
+                "type": "boolean",
+                "value": "={{ String(($json.body ?? $json).payload?.from ?? \"\").endsWith(\"@g.us\") }}"
+              },
+              {
+                "id": "from_me",
+                "name": "from_me",
+                "type": "boolean",
+                "value": "={{ Boolean(($json.body ?? $json).payload?.fromMe) }}"
+              },
+              {
+                "id": "sender_id",
+                "name": "sender_id",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?.participant ?? ($json.body ?? $json).payload?.from ?? \"\" }}"
+              },
+              {
+                "id": "sender_name",
+                "name": "sender_name",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?._data?.notifyName ?? ($json.body ?? $json).payload?.notifyName ?? \"Unknown\" }}"
+              },
+              {
+                "id": "message_text",
+                "name": "message_text",
+                "type": "string",
+                "value": "={{ String(($json.body ?? $json).payload?.body ?? \"\").trim() }}"
+              },
+              {
+                "id": "has_media",
+                "name": "has_media",
+                "type": "boolean",
+                "value": "={{ Boolean(($json.body ?? $json).payload?.hasMedia) }}"
+              },
+              {
+                "id": "media_url",
+                "name": "media_url",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?.media?.url ?? \"\" }}"
+              },
+              {
+                "id": "media_mimetype",
+                "name": "media_mimetype",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?.media?.mimetype ?? \"\" }}"
+              },
+              {
+                "id": "timestamp_iso",
+                "name": "timestamp_iso",
+                "type": "string",
+                "value": "={{ ($json.body ?? $json).payload?.timestamp ? new Date(Number(($json.body ?? $json).payload.timestamp) * 1000).toISOString() : new Date().toISOString() }}"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "61f92e2d-8f8c-4a8a-b9a6-e8cb93457d58",
+        "name": "Is Relevant Group Message",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          448,
+          96
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "cond-event",
+                "leftValue": "={{ $json.event_type }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "message"
+              },
+              {
+                "id": "cond-group",
+                "leftValue": "={{ $json.is_group }}",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              },
+              {
+                "id": "cond-not-self",
+                "leftValue": "={{ $json.from_me }}",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "false",
+                  "singleValue": true
+                }
+              },
+              {
+                "id": "cond-has-content",
+                "leftValue": "={{ $json.message_text.length > 0 || $json.has_media }}",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          }
+        }
+      },
+      {
+        "id": "7beafc4d-5eba-439c-8fca-799308845c14",
+        "name": "Ignored Non-Group or Empty Event",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          672,
+          192
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "6d998348-9660-484c-9807-ba7dcd46f0b3",
+        "name": "Is Authorized College Group",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          672,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "cond-whitelist",
+                "leftValue": "={{ [\"iii cse-b group\", \"iii cse (2024-28)\", \"mvr ii year boys\"].includes($json.group_name.toLowerCase()) || [].includes($json.chat_id) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                }
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            }
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "30baaefd-316e-416f-902f-5d29cdab76a1",
+        "name": "Ignored Unlisted Group",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          896,
+          128
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "b52241d9-a907-4f2b-8908-05a6b5b6465e",
+        "name": "Classify & Extract Message",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          896,
+          -48
+        ],
+        "parameters": {
+          "source": "database",
+          "workflowId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "rm1gqJay8asd6040"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "schema": [
+              {
+                "display": true,
+                "id": "message_text",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "group_name",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "sender_name",
+                "type": "string"
+              },
+              {
+                "display": true,
+                "id": "timestamp_iso",
+                "type": "string"
+              }
+            ],
+            "value": {
+              "group_name": "={{ $json.group_name }}",
+              "message_text": "={{ $json.message_text }}",
+              "sender_name": "={{ $json.sender_name }}",
+              "timestamp_iso": "={{ $json.timestamp_iso }}"
+            }
+          }
+        }
+      }
+    ],
+    "connections": {
+      "WAHA Incoming Webhook": {
+        "main": [
+          [
+            {
+              "node": "Normalize WAHA Message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize WAHA Message": {
+        "main": [
+          [
+            {
+              "node": "Is Relevant Group Message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is Relevant Group Message": {
+        "main": [
+          [
+            {
+              "node": "Is Authorized College Group",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ignored Non-Group or Empty Event",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is Authorized College Group": {
+        "main": [
+          [
+            {
+              "node": "Classify & Extract Message",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Ignored Unlisted Group",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "prasanth sai prasanth sai  (via MCP)",
+    "name": "BALERION Collector v3 - AI Classifier",
+    "description": "Published BALERION Collector wired to Gemini Flash AI Classifier.",
+    "autosaved": false,
+    "createdAt": "2026-12-27T08:41:17.743Z",
+    "updatedAt": "2026-12-27T08:41:17.000Z"
+  }
+}
